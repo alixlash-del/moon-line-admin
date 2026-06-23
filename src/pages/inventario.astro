@@ -1,4 +1,6 @@
 ---
+import Layout from '../layouts/Layout.astro';
+
 const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
 
 let inventario = [];
@@ -10,69 +12,32 @@ try {
 }
 ---
 
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inventario — Moon Line Admin</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #222; }
-    header { background: #1a1a2e; color: white; padding: 1rem 2rem; display: flex; align-items: center; gap: 2rem; }
-    header h1 { font-size: 1.4rem; font-weight: 600; }
-    nav a { color: #aaa; text-decoration: none; font-size: 0.9rem; }
-    nav a:hover { color: white; }
-    main { padding: 2rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #444; }
-    table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    th { background: #1a1a2e; color: white; padding: 0.75rem 1rem; text-align: left; font-size: 0.85rem; }
-    td { padding: 0.75rem 1rem; border-bottom: 1px solid #eee; font-size: 0.9rem; }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: #fafafa; }
-    .stock-ok { color: #0a3622; font-weight: 600; }
-    .stock-bajo { color: #856404; font-weight: 600; }
-    .stock-agotado { color: #842029; font-weight: 600; }
-    .empty { text-align: center; padding: 3rem; color: #999; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>Moon Line Admin</h1>
-    <nav>
-      <a href="/">Pedidos</a> &nbsp;·&nbsp;
-      <a href="/inventario">Inventario</a> &nbsp;·&nbsp;
-      <a href="/clientes">Clientes</a> &nbsp;·&nbsp;
-      <a href="/productos">Productos</a>
-    </nav>
-  </header>
-  <main>
-    <h2>Inventario</h2>
-    {inventario.length === 0 ? (
-      <p class="empty">No hay productos en inventario.</p>
-    ) : (
-      <table>
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Producto</th>
-            <th>Existencia</th>
-            <th>Última actualización</th>
+<Layout title="Inventario">
+  <h2 style="font-size:1.1rem; margin-bottom:1rem; color:#444;">Inventario</h2>
+  {inventario.length === 0 ? (
+    <p style="text-align:center; padding:3rem; color:#999;">No hay productos en inventario.</p>
+  ) : (
+    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <thead>
+        <tr>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Código</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Producto</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Existencia</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Última actualización</th>
+        </tr>
+      </thead>
+      <tbody>
+        {inventario.map((i: any) => (
+          <tr style="border-bottom:1px solid #eee;">
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{i.codigo ?? '—'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{i.producto_nombre ?? '—'}</td>
+            <td style={`padding:0.75rem 1rem; font-size:0.9rem; font-weight:600; color:${i.existencia === 0 ? '#842029' : i.existencia < 10 ? '#856404' : '#0a3622'};`}>
+              {i.existencia}
+            </td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{i.actualizado?.slice(0, 10)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {inventario.map((i: any) => (
-            <tr>
-              <td>{i.codigo ?? '—'}</td>
-              <td>{i.producto_nombre ?? '—'}</td>
-              <td class={i.existencia === 0 ? 'stock-agotado' : i.existencia < 10 ? 'stock-bajo' : 'stock-ok'}>
-                {i.existencia}
-              </td>
-              <td>{i.actualizado?.slice(0, 10)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )}
-  </main>
-</body>
-</html>
+        ))}
+      </tbody>
+    </table>
+  )}
+</Layout>

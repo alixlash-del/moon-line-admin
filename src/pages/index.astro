@@ -1,4 +1,6 @@
 ---
+import Layout from '../layouts/Layout.astro';
+
 const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
 
 let pedidos = [];
@@ -10,65 +12,36 @@ try {
 }
 ---
 
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Moon Line Admin</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #222; }
-    header { background: #1a1a2e; color: white; padding: 1rem 2rem; }
-    header h1 { font-size: 1.4rem; font-weight: 600; }
-    main { padding: 2rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #444; }
-    table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    th { background: #1a1a2e; color: white; padding: 0.75rem 1rem; text-align: left; font-size: 0.85rem; }
-    td { padding: 0.75rem 1rem; border-bottom: 1px solid #eee; font-size: 0.9rem; }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: #fafafa; }
-    .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
-    .pendiente { background: #fff3cd; color: #856404; }
-    .pagado { background: #d1e7dd; color: #0a3622; }
-    .cancelado { background: #f8d7da; color: #842029; }
-    .enviado { background: #cfe2ff; color: #084298; }
-    .en_proceso { background: #e2d9f3; color: #432874; }
-    .entregado { background: #d1e7dd; color: #0a3622; }
-    .empty { text-align: center; padding: 3rem; color: #999; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>Moon Line — Panel administrativo</h1>
-  </header>
-  <main>
-    <h2>Pedidos</h2>
-    {pedidos.length === 0 ? (
-      <p class="empty">No hay pedidos registrados.</p>
-    ) : (
-      <table>
-        <thead>
-          <tr>
-            <th>Folio</th>
-            <th>Cliente</th>
-            <th>Total</th>
-            <th>Estado</th>
-            <th>Fecha</th>
+<Layout title="Pedidos">
+  <h2 style="font-size:1.1rem; margin-bottom:1rem; color:#444;">Pedidos</h2>
+  {pedidos.length === 0 ? (
+    <p style="text-align:center; padding:3rem; color:#999;">No hay pedidos registrados.</p>
+  ) : (
+    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <thead>
+        <tr>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Folio</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Total</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Fecha</th>
+        </tr>
+      </thead>
+      <tbody>
+        {pedidos.map((p: any) => (
+          <tr style="border-bottom:1px solid #eee;">
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.folio}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.cliente_nombre ?? '—'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">${(p.total / 100).toFixed(2)}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">
+              <span style={`display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:600; background:${p.estado === 'pagado' ? '#d1e7dd' : p.estado === 'cancelado' ? '#f8d7da' : '#fff3cd'}; color:${p.estado === 'pagado' ? '#0a3622' : p.estado === 'cancelado' ? '#842029' : '#856404'};`}>
+                {p.estado}
+              </span>
+            </td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.fecha?.slice(0, 10)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {pedidos.map((p: any) => (
-            <tr>
-              <td>{p.folio}</td>
-              <td>{p.cliente_nombre ?? '—'}</td>
-              <td>${(p.total / 100).toFixed(2)}</td>
-              <td><span class={`badge ${p.estado}`}>{p.estado}</span></td>
-              <td>{p.fecha?.slice(0, 10)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )}
-  </main>
-</body>
-</html>
+        ))}
+      </tbody>
+    </table>
+  )}
+</Layout>
