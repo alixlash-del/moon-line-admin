@@ -1,0 +1,86 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Movimientos">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Kardex general</h2>
+    <a href="/inventario" style="color:#666; font-size:0.85rem; text-decoration:none;">← Inventario</a>
+  </div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const COLORES_TIPO = {
+  ENTRADA:     { bg: '#d1e7dd', color: '#0a3622' },
+  SALIDA:      { bg: '#f8d7da', color: '#842029' },
+  AJUSTE:      { bg: '#fff3cd', color: '#856404' },
+  VENTA:       { bg: '#cfe2ff', color: '#084298' },
+  CANCELACION: { bg: '#e2d9f3', color: '#432874' },
+};
+
+async function cargarMovimientos() {
+  const estado    = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  try {
+    const res = await apiFetch('/api/v1/inventario/movimientos?limit=100');
+    if (!res) return;
+
+    const movs = await res.json();
+
+    if (!Array.isArray(movs) || movs.length === 0) {
+      estado.textContent = 'No hay movimientos registrados.';
+      return;
+    }
+
+    estado.style.display    = 'none';
+    contenido.style.display = 'block';
+    contenido.innerHTML = `
+      <div style="background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <table style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Tipo</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Producto</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cantidad</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Anterior</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nueva</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Origen</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Referencia</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Fecha</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${movs.map(m => {
+              const c = COLORES_TIPO[m.tipo_movimiento] || { bg: '#eee', color: '#444' };
+              return `
+                <tr style="border-bottom:1px solid #eee;">
+                  <td style="padding:0.75rem 1rem;">
+                    <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:600; background:${c.bg}; color:${c.color};">${m.tipo_movimiento}</span>
+                  </td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem;">${m.codigo} — ${m.producto_nombre}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:600;">${m.cantidad}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; color:#888;">${m.existencia_anterior}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${m.existencia_nueva}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; color:#888;">${m.origen || '--'}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem;">${m.referencia || '--'}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; color:#888;">${m.fecha ? m.fecha.slice(0,16).replace('T',' ') : '--'}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    estado.textContent = 'Error al cargar movimientos.';
+  }
+}
+
+cargarMovimientos();
+</script>

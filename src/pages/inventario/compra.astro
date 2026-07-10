@@ -1,0 +1,337 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Compra rápida">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Compra rápida</h2>
+    <a href="/inventario" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver al inventario</a>
+  </div>
+
+  <div style="display:grid; gap:1.5rem; max-width:900px;">
+
+    <!-- ENCABEZADO DEL DOCUMENTO -->
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Datos de la compra</h3>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Proveedor <span style="color:#888; font-weight:400;">(opcional)</span></label>
+          <input id="doc-proveedor" type="text" placeholder="Nombre del proveedor"
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">No. de factura <span style="color:#888; font-weight:400;">(opcional)</span></label>
+          <input id="doc-factura" type="text" placeholder="Número de factura o remisión"
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Fecha</label>
+          <input id="doc-fecha" type="date"
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Observaciones <span style="color:#888; font-weight:400;">(opcional)</span></label>
+          <input id="doc-observaciones" type="text" placeholder="Notas de la compra"
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+      </div>
+    </div>
+
+    <!-- CAPTURA RÁPIDA -->
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); border-left:4px solid #1a1a2e;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Captura rápida</h3>
+        <span style="font-size:0.75rem; color:#888;">ENTER para agregar · CTRL+Z para deshacer · pegar múltiples líneas</span>
+      </div>
+      <div style="display:flex; gap:0.75rem; align-items:center;">
+        <input id="captura-input" type="text" placeholder="D-13*50 o pegar múltiples líneas..."
+          style="flex:1; padding:0.75rem 1rem; border:2px solid #1a1a2e; border-radius:6px; font-size:1rem; font-family:monospace;"
+          autocomplete="off" spellcheck="false" />
+      </div>
+      <div id="captura-error" style="display:none; margin-top:0.5rem; font-size:0.85rem; color:#842029; font-weight:600;"></div>
+      <div id="captura-info"  style="display:none; margin-top:0.5rem; font-size:0.85rem; color:#0a3622;"></div>
+    </div>
+
+    <!-- TABLA DE ITEMS -->
+    <div id="tabla-contenedor" style="display:none; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Productos a recibir</h3>
+        <span id="undo-hint" style="font-size:0.75rem; color:#888;"></span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; min-width:500px;">
+          <thead>
+            <tr>
+              <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Código</th>
+              <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:right; font-size:0.8rem;">Existencia actual</th>
+              <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:right; font-size:0.8rem;">A recibir</th>
+              <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:right; font-size:0.8rem;">Existencia resultante</th>
+              <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:center; font-size:0.8rem;"></th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
+        <span id="resumen-total" style="font-size:0.9rem; font-weight:600; color:#444;"></span>
+      </div>
+    </div>
+
+    <!-- GUARDAR -->
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div id="msg-global" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+      <button id="btn-guardar"
+        style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; width:100%;">
+        Guardar compra
+      </button>
+    </div>
+
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+let productosMap  = new Map();
+let inventarioMap = new Map();
+let items         = [];
+let historial     = [];
+
+function normalizar(raw) {
+  return raw.toUpperCase().replace(/-/g, '').replace(/\s+/g, '');
+}
+
+function parsearLinea(linea) {
+  const clean = linea.trim();
+  if (!clean) return null;
+  const match = clean.match(/^([A-Za-z0-9\-]+)[* ](\d+)$/) || clean.match(/^([A-Za-z0-9\-]+)$/);
+  if (!match) return null;
+  const codigo   = normalizar(match[1]);
+  const cantidad = match[2] ? parseInt(match[2]) : 1;
+  if (cantidad < 1 || cantidad > 99999) return null;
+  return { codigo, cantidad };
+}
+
+function agregarItem(producto, cantidad) {
+  const existenciaActual = inventarioMap.get(producto.id) ?? 0;
+  const existente = items.find(i => i.producto_id === producto.id);
+  if (existente) {
+    const cantAnterior = existente.cantidad;
+    existente.cantidad += cantidad;
+    historial.push({ tipo: 'suma', idx: items.indexOf(existente), cantAnterior });
+  } else {
+    items.push({
+      producto_id:     producto.id,
+      codigo:          producto.codigo,
+      existencia_actual: existenciaActual,
+      cantidad
+    });
+    historial.push({ tipo: 'nuevo', idx: items.length - 1 });
+  }
+  renderItems();
+}
+
+function renderItems() {
+  const tbody      = document.getElementById('items-tbody');
+  const contenedor = document.getElementById('tabla-contenedor');
+  const hint       = document.getElementById('undo-hint');
+  const resumen    = document.getElementById('resumen-total');
+
+  contenedor.style.display = items.length === 0 ? 'none' : 'block';
+  hint.textContent = historial.length > 0 ? 'CTRL+Z para deshacer' : '';
+
+  const totalPiezas = items.reduce((s, i) => s + i.cantidad, 0);
+  resumen.textContent = `${items.length} modelo(s) · ${totalPiezas} piezas totales`;
+
+  tbody.innerHTML = items.map((item, idx) => {
+    const resultante = item.existencia_actual + item.cantidad;
+    return `
+      <tr style="border-bottom:1px solid #eee;">
+        <td style="padding:0.6rem 0.75rem; font-size:0.9rem; font-weight:700;">${item.codigo}</td>
+        <td style="padding:0.6rem 0.75rem; font-size:0.9rem; text-align:right; color:#888;">${item.existencia_actual}</td>
+        <td style="padding:0.6rem 0.75rem; text-align:right;">
+          <input type="number" min="1" max="99999" value="${item.cantidad}"
+            onchange="editarCantidad(${idx}, this.value)"
+            style="width:80px; padding:0.3rem 0.5rem; border:1px solid #ddd; border-radius:4px; font-size:0.9rem; text-align:right;" />
+        </td>
+        <td style="padding:0.6rem 0.75rem; font-size:0.9rem; font-weight:700; text-align:right; color:#0a3622;">${resultante}</td>
+        <td style="padding:0.6rem 0.75rem; text-align:center;">
+          <button onclick="quitarItem(${idx})"
+            style="background:#f8d7da; color:#842029; border:none; border-radius:4px; padding:0.25rem 0.5rem; cursor:pointer; font-size:0.8rem;">✕</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+window.editarCantidad = function(idx, val) {
+  const cantidad = parseInt(val);
+  if (!cantidad || cantidad < 1) return;
+  items[idx].cantidad = cantidad;
+  renderItems();
+};
+
+window.quitarItem = function(idx) {
+  historial.push({ tipo: 'eliminar', idx, item: { ...items[idx] } });
+  items.splice(idx, 1);
+  renderItems();
+};
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'z') {
+    e.preventDefault();
+    if (historial.length === 0) return;
+    const accion = historial.pop();
+    if (accion.tipo === 'nuevo') {
+      items.splice(accion.idx, 1);
+    } else if (accion.tipo === 'suma') {
+      items[accion.idx].cantidad = accion.cantAnterior;
+    } else if (accion.tipo === 'eliminar') {
+      items.splice(accion.idx, 0, accion.item);
+    }
+    renderItems();
+    document.getElementById('captura-input').focus();
+  }
+});
+
+function procesarLinea(linea) {
+  const parsed = parsearLinea(linea);
+  if (!parsed) return { ok: false, msg: 'Formato inválido: ' + linea };
+  const producto = productosMap.get(parsed.codigo);
+  if (!producto) return { ok: false, msg: 'Código no encontrado: ' + parsed.codigo };
+  if (!producto.activo) return { ok: false, msg: 'Producto inactivo: ' + parsed.codigo };
+  agregarItem(producto, parsed.cantidad);
+  return { ok: true };
+}
+
+const capturaInput = document.getElementById('captura-input');
+const capturaError = document.getElementById('captura-error');
+const capturaInfo  = document.getElementById('captura-info');
+
+capturaInput.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const valor = capturaInput.value.trim();
+  if (!valor) return;
+  capturaError.style.display = 'none';
+  capturaInfo.style.display  = 'none';
+
+  const lineas = valor.split(/[\n\r]+/).filter(l => l.trim());
+  if (lineas.length > 1) {
+    let ok = 0, errores = [];
+    lineas.forEach(l => { const res = procesarLinea(l.trim()); if (res.ok) ok++; else errores.push(res.msg); });
+    capturaInput.value = '';
+    if (ok > 0)          { capturaInfo.style.display  = 'block'; capturaInfo.textContent  = ok + ' producto(s) agregado(s).'; }
+    if (errores.length)  { capturaError.style.display = 'block'; capturaError.textContent = errores.join(' · '); }
+  } else {
+    const res = procesarLinea(valor);
+    if (!res.ok) { capturaError.style.display = 'block'; capturaError.textContent = res.msg; capturaInput.select(); }
+    else capturaInput.value = '';
+  }
+  capturaInput.focus();
+});
+
+capturaInput.addEventListener('paste', e => {
+  const texto  = e.clipboardData.getData('text');
+  const lineas = texto.split(/[\n\r]+/).filter(l => l.trim());
+  if (lineas.length < 2) return;
+  e.preventDefault();
+  capturaError.style.display = 'none';
+  capturaInfo.style.display  = 'none';
+  let ok = 0, errores = [];
+  lineas.forEach(l => { const res = procesarLinea(l.trim()); if (res.ok) ok++; else errores.push(res.msg); });
+  capturaInput.value = '';
+  if (ok > 0)         { capturaInfo.style.display  = 'block'; capturaInfo.textContent  = ok + ' producto(s) agregado(s).'; }
+  if (errores.length) { capturaError.style.display = 'block'; capturaError.textContent = errores.join(' · '); }
+  capturaInput.focus();
+});
+
+document.getElementById('btn-guardar').addEventListener('click', async () => {
+  const msg = document.getElementById('msg-global');
+  const btn = document.getElementById('btn-guardar');
+
+  if (items.length === 0) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent   = 'Agrega al menos un producto antes de guardar.';
+    return;
+  }
+
+  const proveedor     = document.getElementById('doc-proveedor').value.trim()     || null;
+  const factura       = document.getElementById('doc-factura').value.trim()        || null;
+  const fecha         = document.getElementById('doc-fecha').value                 || null;
+  const observaciones = document.getElementById('doc-observaciones').value.trim()  || null;
+
+  const referencia = [
+    proveedor   ? 'Proveedor: ' + proveedor : null,
+    factura     ? 'Factura: '   + factura   : null,
+    observaciones
+  ].filter(Boolean).join(' · ') || 'Compra rápida';
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    // Procesar todas las entradas en secuencia
+    let errores = [];
+    let exitosos = 0;
+
+    for (const item of items) {
+      const res = await apiFetch('/api/v1/inventario/entrada', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({
+          producto_id: item.producto_id,
+          cantidad:    item.cantidad,
+          referencia,
+          origen:      'COMPRA'
+        })
+      });
+
+      if (!res) { errores.push(item.codigo + ': error de conexión'); continue; }
+      const data = await res.json();
+      if (res.ok) exitosos++;
+      else errores.push(item.codigo + ': ' + (data.error || 'error'));
+    }
+
+    if (errores.length === 0) {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent   = '✓ Compra registrada — ' + exitosos + ' producto(s) actualizados correctamente.';
+      items     = [];
+      historial = [];
+      renderItems();
+      setTimeout(() => window.location.href = '/inventario', 1800);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent   = exitosos + ' exitosos · Errores: ' + errores.join(', ');
+      btn.disabled      = false;
+      btn.textContent   = 'Guardar compra';
+    }
+
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent   = 'Error de conexión.';
+    btn.disabled      = false;
+    btn.textContent   = 'Guardar compra';
+  }
+});
+
+async function cargarDatos() {
+  const [resProductos, resInventario] = await Promise.all([
+    apiFetch('/api/v1/productos'),
+    apiFetch('/api/v1/inventario'),
+  ]);
+  if (!resProductos || !resInventario) return;
+
+  const productos  = (await resProductos.json()).filter(p => p.activo);
+  const inventario = await resInventario.json();
+
+  inventario.forEach(i => inventarioMap.set(i.producto_id, i.existencia_actual ?? i.existencia ?? 0));
+  productos.forEach(p => productosMap.set(normalizar(p.codigo), p));
+
+  capturaInput.focus();
+}
+
+// Fecha de hoy por defecto
+document.getElementById('doc-fecha').value = new Date().toISOString().split('T')[0];
+
+cargarDatos();
+</script>

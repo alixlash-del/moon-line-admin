@@ -1,0 +1,265 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Devoluciones">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Devoluciones</h2>
+    <a href="/devoluciones/nueva" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600;">+ Nueva devolución</a>
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-bottom:1.25rem;">
+    <div style="flex:1; min-width:220px;">
+      <input id="buscador" type="text" placeholder="🔍 Buscar por folio o cliente..."
+        style="width:100%; padding:0.55rem 0.9rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; outline:none;" />
+    </div>
+    <select id="filtro-estado" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; background:white; cursor:pointer;">
+      <option value="">Estado: Todos</option>
+      <option value="SOLICITADA">Solicitada</option>
+      <option value="AUTORIZADA">Autorizada</option>
+      <option value="RECIBIDA">Recibida</option>
+      <option value="RECHAZADA">Rechazada</option>
+      <option value="CANCELADA">Cancelada</option>
+    </select>
+  </div>
+
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+  <div id="panel-detalle" style="display:none; margin-top:1.5rem;"></div>
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const COLORES_ESTADO = {
+  SOLICITADA: { bg: '#fff3cd', color: '#856404' },
+  AUTORIZADA: { bg: '#cfe2ff', color: '#084298' },
+  RECIBIDA:   { bg: '#d1e7dd', color: '#0a3622' },
+  RECHAZADA:  { bg: '#f8d7da', color: '#842029' },
+  CANCELADA:  { bg: '#e9ecef', color: '#495057' },
+};
+
+let todasLasDevoluciones = [];
+let folioAbierto = null;
+let toastTimer = null;
+
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => {el.style.display = 'none'; }, 300); }, 3000);
+}
+
+function normalizar(texto) {
+  return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function filtrarPorTexto(items, q) {
+  if (!q.trim()) return items;
+  const nq = normalizar(q);
+  return items.filter(d => normalizar(d.folio).includes(nq) || normalizar(d.cliente_nombre).includes(nq));
+}
+
+async function cargarDevoluciones() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+  try {
+    const estadoFiltro = document.getElementById('filtro-estado').value;
+    const url = estadoFiltro ? '/api/v1/devoluciones?estado=' + encodeURIComponent(estadoFiltro) : '/api/v1/devoluciones';
+    const res = await apiFetch(url);
+    if (!res) return;
+    todasLasDevoluciones = await res.json();
+    if (!Array.isArray(todasLasDevoluciones) || todasLasDevoluciones.length === 0) {
+      estadoEl.textContent = 'No hay devoluciones registradas.';
+      return;
+    }
+    estadoEl.style.display  = 'none';
+    contenido.style.display = 'block';
+    renderTabla(todasLasDevoluciones);
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar devoluciones.';
+  }
+}
+
+function renderTabla(items) {
+  const contenido = document.getElementById('contenido');
+  if (items.length === 0) {
+    contenido.innerHTML = '<div style="text-align:center; padding:2rem; color:#888; font-size:0.9rem;">Sin resultados para ese criterio.</div>';
+    return;
+  }
+
+  contenido.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:820px;">
+        <thead><tr>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Folio</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Pedido</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Motivo</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Total devuelto</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+        </tr></thead>
+        <tbody>
+          ${items.map(d => {
+            const est = COLORES_ESTADO[d.estado] || { bg: '#e9ecef', color: '#495057' };
+            return `
+              <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${d.folio}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">${d.cliente_nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${d.pedido_folio || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem;">${d.motivo || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:600;">$${Number(d.total_devuelto || 0).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem;">
+                  <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">${d.estado}</span>
+                </td>
+                <td style="padding:0.75rem 1rem;">
+                  <button onclick="toggleDetalle('${d.folio}')" style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">Ver</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+window.toggleDetalle = async function(folio) {
+  const panel = document.getElementById('panel-detalle');
+  if (folioAbierto === folio) {
+    panel.style.display = 'none'; panel.innerHTML = ''; folioAbierto = null; return;
+  }
+  panel.style.display = 'block';
+  panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; text-align:center; color:#999;">Cargando detalle...</div>';
+  folioAbierto = folio;
+  await renderDetalle(folio);
+};
+
+async function renderDetalle(folio) {
+  const panel = document.getElementById('panel-detalle');
+  try {
+    const res = await apiFetch('/api/v1/devoluciones/' + folio);
+    if (!res) return;
+    const d = await res.json();
+    if (d.error) { panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; color:#842029;">' + d.error + '</div>'; return; }
+
+    const est = COLORES_ESTADO[d.estado] || { bg: '#e9ecef', color: '#495057' };
+
+    const puedeAutorizar = d.estado === 'SOLICITADA';
+    const puedeRechazar  = d.estado === 'SOLICITADA' || d.estado === 'AUTORIZADA';
+    const puedeRecibir   = d.estado === 'AUTORIZADA';
+    const puedeCancelar  = d.estado !== 'RECIBIDA' && d.estado !== 'CANCELADA';
+
+    panel.innerHTML = `
+      <div style="background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h3 style="font-size:1rem; font-weight:700; color:#1a1a2e; margin:0;">
+            ${d.folio} — ${d.cliente_nombre}
+            <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.7rem; font-weight:700; margin-left:0.5rem;">${d.estado}</span>
+          </h3>
+          <button onclick="toggleDetalle('${folio}')" style="background:none; border:none; font-size:1.1rem; cursor:pointer; color:#999;">✕</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#842029;">$${Number(d.total_devuelto || 0).toFixed(2)}</div>
+            <div style="font-size:0.72rem; color:#888;">Total devuelto</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#1a1a2e;">${d.pedido_folio || '--'}</div>
+            <div style="font-size:0.72rem; color:#888;">Pedido origen</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:${d.inventario_repuesto ? '#0a3622' : '#aaa'};">${d.inventario_repuesto ? 'Sí' : 'No'}</div>
+            <div style="font-size:0.72rem; color:#888;">Inventario repuesto</div>
+          </div>
+        </div>
+
+        <p style="font-size:0.85rem; color:#444; margin-bottom:0.5rem;"><strong>Motivo:</strong> ${d.motivo || '--'}</p>
+        ${d.notas ? `<p style="font-size:0.85rem; color:#666; margin-bottom:1rem;"><strong>Notas:</strong> ${d.notas}</p>` : ''}
+
+        <div style="font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin:1rem 0 0.5rem; padding-bottom:0.5rem; border-bottom:1px solid #eee;">
+          Productos a devolver
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:1.5rem;">
+          <thead><tr>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Producto</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Cantidad</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Precio</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Subtotal</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Motivo item</th>
+          </tr></thead>
+          <tbody>
+            ${(d.items || []).map(item => `
+              <tr style="border-bottom:1px solid #f0f0f0;">
+                <td style="padding:0.5rem 0.75rem; font-weight:600;">${item.producto_nombre || '--'} <span style="color:#999; font-size:0.75rem;">(${item.codigo || ''})</span></td>
+                <td style="padding:0.5rem 0.75rem; text-align:right;">${item.cantidad}</td>
+                <td style="padding:0.5rem 0.75rem; text-align:right;">$${Number(item.precio_unitario || 0).toFixed(2)}</td>
+                <td style="padding:0.5rem 0.75rem; text-align:right; font-weight:700;">$${Number(item.subtotal || 0).toFixed(2)}</td>
+                <td style="padding:0.5rem 0.75rem; color:#666;">${item.motivo_item || '--'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; border-top:1px solid #eee; padding-top:1rem;">
+          ${puedeAutorizar ? `<button onclick="accionDevolucion('${folio}','autorizar')" style="padding:0.5rem 1rem; background:#084298; color:white; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">✓ Autorizar</button>` : ''}
+          ${puedeRecibir   ? `<button onclick="accionDevolucion('${folio}','recibir')" style="padding:0.5rem 1rem; background:#0a3622; color:white; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">📦 Recibir (repone inventario)</button>` : ''}
+          ${puedeRechazar  ? `<button onclick="accionDevolucion('${folio}','rechazar')" style="padding:0.5rem 1rem; background:#b45309; color:white; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">✕ Rechazar</button>` : ''}
+          ${puedeCancelar  ? `<button onclick="accionDevolucion('${folio}','cancelar')" style="padding:0.5rem 1rem; background:#f8d7da; color:#842029; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">Cancelar devolución</button>` : ''}
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; color:#842029;">Error al cargar el detalle.</div>';
+  }
+}
+
+window.accionDevolucion = async function(folio, accion) {
+  const confirmaciones = {
+    autorizar: '¿Autorizar esta devolución?',
+    rechazar:  '¿Rechazar esta devolución?',
+    recibir:   '¿Confirmar recepción? Esto repondrá el inventario y generará una nota de crédito automáticamente.',
+    cancelar:  '¿Cancelar esta devolución?',
+  };
+  if (!confirm(confirmaciones[accion])) return;
+
+  try {
+    const res = await apiFetch('/api/v1/devoluciones/' + folio + '/' + accion, { method: 'PATCH' });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      let msg = '✓ Devolución ' + accion.replace('ar','ada') + '.';
+      if (accion === 'recibir' && data.nota_credito) msg = '✓ Recibida — inventario repuesto y nota de crédito generada.';
+      mostrarToast(msg);
+      await cargarDevoluciones();
+      await renderDetalle(folio);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo completar la acción'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+document.getElementById('filtro-estado').addEventListener('change', cargarDevoluciones);
+
+let debounceTimer = null;
+const buscador = document.getElementById('buscador');
+buscador.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => { renderTabla(filtrarPorTexto(todasLasDevoluciones, buscador.value)); }, 300);
+});
+
+cargarDevoluciones();
+</script>

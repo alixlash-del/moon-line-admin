@@ -1,47 +1,381 @@
 ---
 import Layout from '../layouts/Layout.astro';
-
-const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
-
-let pedidos = [];
-try {
-  const res = await fetch(`${API}/api/pedidos`);
-  pedidos = await res.json();
-} catch (e) {
-  pedidos = [];
-}
 ---
 
 <Layout title="Pedidos">
-  <h2 style="font-size:1.1rem; margin-bottom:1rem; color:#444;">Pedidos</h2>
-  {pedidos.length === 0 ? (
-    <p style="text-align:center; padding:3rem; color:#999;">No hay pedidos registrados.</p>
-  ) : (
-    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
-      <thead>
-        <tr>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Folio</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Total</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Fecha</th>
-        </tr>
-      </thead>
-      <tbody>
-        {pedidos.map((p: any) => (
-          <tr style="border-bottom:1px solid #eee;">
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.folio}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.cliente_nombre ?? '—'}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">${(p.total / 100).toFixed(2)}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">
-              <span style={`display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:600; background:${p.estado === 'pagado' ? '#d1e7dd' : p.estado === 'cancelado' ? '#f8d7da' : '#fff3cd'}; color:${p.estado === 'pagado' ? '#0a3622' : p.estado === 'cancelado' ? '#842029' : '#856404'};`}>
-                {p.estado}
-              </span>
-            </td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.fecha?.slice(0, 10)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
+
+  <!-- BARRA SUPERIOR -->
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-bottom:1.25rem;">
+
+    <!-- Buscador -->
+    <div style="flex:1; min-width:220px; position:relative;">
+      <input
+        id="buscador"
+        type="text"
+        placeholder="🔍 Buscar por folio, cliente o teléfono..."
+        style="width:100%; padding:0.55rem 0.9rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; outline:none;"
+      />
+    </div>
+
+    <!-- Filtro Estado (preparado, sin lógica aún) -->
+    <select
+      id="filtro-estado"
+      disabled
+      title="Filtro por estado — disponible próximamente"
+      style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#aaa; background:#f9f9f9; cursor:not-allowed;"
+    >
+      <option value="">Estado: Todos</option>
+    </select>
+
+    <!-- Filtro Fecha (preparado, sin lógica aún) -->
+    <select
+      id="filtro-fecha"
+      disabled
+      title="Filtro por fecha — disponible próximamente"
+      style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#aaa; background:#f9f9f9; cursor:not-allowed;"
+    >
+      <option value="">Fecha: Todas</option>
+    </select>
+
+    <!-- Botón Nuevo pedido -->
+    <a href="/pedido/nuevo" style="background:#1a1a2e; color:white; padding:0.55rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600; white-space:nowrap;">+ Nuevo pedido</a>
+
+  </div>
+
+  <!-- Toast global -->
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+
 </Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const COLORES_ESTADO = {
+  PENDIENTE:      { bg: '#e9ecef', color: '#495057' },
+  PAGO_PENDIENTE: { bg: '#ffe8cc', color: '#b45309' },
+  PAGADO:         { bg: '#d1e7dd', color: '#0a3622' },
+  PREPARANDO:     { bg: '#cfe2ff', color: '#084298' },
+  EMPACADO:       { bg: '#e2d9f3', color: '#432874' },
+  ENVIADO:        { bg: '#cff4fc', color: '#055160' },
+  ENTREGADO:      { bg: '#c3fae8', color: '#0a3622' },
+  CANCELADO:      { bg: '#f8d7da', color: '#842029' },
+  // Legados
+  CONFIRMADO:     { bg: '#d1e7dd', color: '#0a3622' },
+  SURTIDO:        { bg: '#e2d9f3', color: '#432874' },
+};
+
+const ETIQUETAS_ESTADO = {
+  PENDIENTE:      'Pendiente',
+  PAGO_PENDIENTE: 'Pago pendiente',
+  PAGADO:         'Pagado',
+  PREPARANDO:     'Preparando',
+  EMPACADO:       'Empacado',
+  ENVIADO:        'Enviado',
+  ENTREGADO:      'Entregado',
+  CANCELADO:      'Cancelado',
+  CONFIRMADO:     'Pagado',
+  SURTIDO:        'Empacado',
+};
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+// ── Badge de forma de pago (Contado / Crédito) ─────────────────────────────────
+function badgeFormaPago(tipoVenta) {
+  const esCredito = tipoVenta === 'CREDITO';
+  const bg    = esCredito ? '#cfe2ff' : '#d1e7dd';
+  const color = esCredito ? '#084298' : '#0a3622';
+  const icono = esCredito ? '💳' : '🟢';
+  const texto = esCredito ? 'Crédito' : 'Contado';
+  return `<span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.78rem; font-weight:700; background:${bg}; color:${color}; white-space:nowrap;">${icono} ${texto}</span>`;
+}
+
+// ── Cargar pedidos ────────────────────────────────────────────────────────────
+async function cargarPedidos(q = '') {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+
+  try {
+    const url = q ? '/api/v1/pedidos?q=' + encodeURIComponent(q) : '/api/v1/pedidos';
+    const res = await apiFetch(url);
+    if (!res) return;
+
+    const pedidos = await res.json();
+
+    if (!Array.isArray(pedidos) || pedidos.length === 0) {
+      estadoEl.textContent = q ? 'Sin resultados para "' + q + '".' : 'No hay pedidos registrados.';
+      return;
+    }
+
+    estadoEl.style.display  = 'none';
+    contenido.style.display = 'block';
+
+    contenido.innerHTML = `
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:720px;">
+          <thead>
+            <tr>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Folio</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Total</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Forma de pago</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado pago</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Fecha</th>
+              <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pedidos.map(p => {
+              const pagado     = p.pagado === 1;
+              const cancelado  = p.estado === 'CANCELADO';
+
+              // Si está cancelado: select deshabilitado en rojo
+              // Si no: select editable con Pendiente / Pagado / Cancelado
+              const bgSelect  = cancelado ? '#f8d7da' : pagado ? '#d1e7dd' : '#fff3cd';
+              const clrSelect = cancelado ? '#842029' : pagado ? '#0a3622' : '#856404';
+
+              const selectPago = cancelado
+                ? `<select disabled style="padding:0.25rem 0.5rem; border:1px solid #ddd; border-radius:6px; font-size:0.8rem; font-weight:700; cursor:not-allowed; background:#f8d7da; color:#842029;">
+                    <option selected>❌ Cancelado</option>
+                  </select>`
+                : `<select
+                    data-folio="${p.folio}"
+                    data-pagado="${pagado ? '1' : '0'}"
+                    onchange="cambiarPago(this)"
+                    style="padding:0.25rem 0.5rem; border:1px solid #ddd; border-radius:6px; font-size:0.8rem; font-weight:700; cursor:pointer;
+                      background:${bgSelect}; color:${clrSelect};">
+                    <option value="0" ${!pagado ? 'selected' : ''}>⏳ Pendiente</option>
+                    <option value="1" ${pagado  ? 'selected' : ''}>💳 Pagado</option>
+                    <option value="cancelar">❌ Cancelado</option>
+                  </select>`;
+
+              return `
+                <tr style="border-bottom:1px solid #eee; ${cancelado ? 'opacity:0.7;' : ''}" id="fila-${p.folio}">
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${p.folio}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem;">${p.cliente_nombre || p.cliente_nombre_actual || '--'}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:600;">$${Number(p.total || 0).toFixed(2)}</td>
+                  <td style="padding:0.75rem 1rem;">${badgeFormaPago(p.tipo_venta)}</td>
+                  <td style="padding:0.75rem 1rem;">${selectPago}</td>
+                  <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#888;">${p.fecha ? p.fecha.slice(0, 10) : '--'}</td>
+                  <td style="padding:0.75rem 1rem;">
+                    <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+
+                      <!-- Ver -->
+                      <a href="/pedido/detalle?folio=${p.folio}"
+                        style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border-radius:5px; font-size:0.78rem; font-weight:600; text-decoration:none;">
+                        Ver
+                      </a>
+
+                      <!-- Nota de Venta -->
+                      <button
+                        onclick="window.open('/pedido/imprimir/?folio=${p.folio}', '_blank')"
+                        style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#1a1a2e; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                        🖨️ Nota
+                      </button>
+
+                      <!-- WhatsApp (preparado) -->
+                      <button
+                        disabled
+                        title="Integración WhatsApp — próximamente"
+                        style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">
+                        💬 WA
+                      </button>
+
+                      <!-- Más... -->
+                      <div style="position:relative; display:inline-block;">
+                        <button
+                          onclick="toggleMenu('menu-${p.folio}')"
+                          style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#1a1a2e; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                          Más…
+                        </button>
+                        <div
+                          id="menu-${p.folio}"
+                          style="display:none; position:absolute; right:0; top:110%; background:white; border:1px solid #ddd; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.12); z-index:100; min-width:160px; overflow:hidden;">
+
+                          <!-- Cancelar -->
+                          <button
+                            onclick="cancelarPedido('${p.folio}'); toggleMenu('menu-${p.folio}')"
+                            ${cancelado ? 'disabled' : ''}
+                            style="display:block; width:100%; padding:0.65rem 1rem; text-align:left; background:none; border:none; font-size:0.85rem; font-weight:600; color:${cancelado ? '#aaa' : '#842029'}; cursor:${cancelado ? 'not-allowed' : 'pointer'};">
+                            ✕ Cancelar pedido
+                          </button>
+
+                          <div style="border-top:1px solid #f0f0f0;"></div>
+
+                          <!-- Eliminar (fase posterior) -->
+                          <button
+                            onclick="eliminarPedido('${p.folio}'); toggleMenu('menu-${p.folio}')"
+                            style="display:block; width:100%; padding:0.65rem 1rem; text-align:left; background:none; border:none; font-size:0.85rem; font-weight:600; color:#aaa; cursor:pointer;">
+                            🗑 Eliminar pedido
+                          </button>
+
+                        </div>
+                      </div>
+
+                    </div>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar pedidos.';
+  }
+}
+
+// ── Cambiar estado de pago desde <select> ─────────────────────────────────────
+window.cambiarPago = async function(select) {
+  const folio    = select.dataset.folio;
+  const valor    = select.value;
+  const anterior = select.dataset.pagado === '1' ? '1' : '0';
+
+  // Opción Cancelado — usa endpoint de estado
+  if (valor === 'cancelar') {
+    if (!confirm('¿Seguro que deseas cancelar el pedido ' + folio + '?')) {
+      select.value = anterior;
+      return;
+    }
+    select.disabled = true;
+    try {
+      const res = await apiFetch('/api/v1/pedidos/' + folio + '/estado', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ estado: 'CANCELADO' }),
+      });
+      if (!res) { select.disabled = false; select.value = anterior; return; }
+      const data = await res.json();
+      if (res.ok) {
+        mostrarToast('✓ Pedido ' + folio + ' cancelado');
+        cargarPedidos(document.getElementById('buscador').value.trim());
+      } else {
+        mostrarToast('Error: ' + (data.error || 'No se pudo cancelar'), 'error');
+        select.value    = anterior;
+        select.disabled = false;
+      }
+    } catch (e) {
+      mostrarToast('Error de conexión', 'error');
+      select.value    = anterior;
+      select.disabled = false;
+    }
+    return;
+  }
+
+  // Opciones Pendiente / Pagado — usa endpoint /info
+  const pagado   = valor === '1' ? 1 : 0;
+  select.disabled = true;
+
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio + '/info', {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ pagado }),
+    });
+
+    if (!res) { select.disabled = false; return; }
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ ' + folio + ' — ' + (pagado ? 'Pagado' : 'Pendiente'));
+      select.style.background = pagado ? '#d1e7dd' : '#fff3cd';
+      select.style.color      = pagado ? '#0a3622' : '#856404';
+      select.dataset.pagado   = String(pagado);
+      select.disabled = false;
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo actualizar'), 'error');
+      select.value    = anterior;
+      select.disabled = false;
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+    select.value    = anterior;
+    select.disabled = false;
+  }
+};
+
+// ── Cancelar pedido desde menú ────────────────────────────────────────────────
+window.cancelarPedido = async function(folio) {
+  if (!confirm('¿Seguro que deseas cancelar el pedido ' + folio + '?')) return;
+
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio + '/estado', {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ estado: 'CANCELADO' }),
+    });
+
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Pedido ' + folio + ' cancelado');
+      cargarPedidos(document.getElementById('buscador').value.trim());
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo cancelar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+// ── Eliminar pedido (fase posterior) ─────────────────────────────────────────
+window.eliminarPedido = function(folio) {
+  alert('La eliminación permanente del pedido ' + folio + ' estará disponible en una fase posterior.');
+};
+
+// ── Menú desplegable Más… ─────────────────────────────────────────────────────
+window.toggleMenu = function(id) {
+  document.querySelectorAll('[id^="menu-"]').forEach(el => {
+    if (el.id !== id) el.style.display = 'none';
+  });
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+};
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('[id^="menu-"]') && !e.target.matches('button[onclick^="toggleMenu"]')) {
+    document.querySelectorAll('[id^="menu-"]').forEach(el => {
+      el.style.display = 'none';
+    });
+  }
+});
+
+// ── Buscador con debounce ─────────────────────────────────────────────────────
+let debounceTimer = null;
+const buscador = document.getElementById('buscador');
+if (buscador) {
+  buscador.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      cargarPedidos(buscador.value.trim());
+    }, 400);
+  });
+}
+
+// ── Carga inicial ─────────────────────────────────────────────────────────────
+cargarPedidos();
+</script>

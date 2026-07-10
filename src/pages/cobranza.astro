@@ -1,0 +1,885 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Cobranza">
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Cobranza</h2>
+    <a href="/cobranza/nuevo" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600;">+ Nuevo documento</a>
+  </div>
+
+  <!-- BLOQUE DE FILTROS -->
+  <div style="background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.25rem;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.75rem; margin-bottom:0.75rem;">
+
+      <div>
+        <label style="display:block; font-size:0.75rem; font-weight:600; color:#666; margin-bottom:0.25rem;">Buscar por concepto</label>
+        <input
+          id="buscador"
+          type="text"
+          placeholder="🔍 Concepto..."
+          style="width:100%; padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; box-sizing:border-box; outline:none;"
+        />
+      </div>
+
+      <div style="position:relative;">
+        <label style="display:block; font-size:0.75rem; font-weight:600; color:#666; margin-bottom:0.25rem;">Cliente</label>
+        <input id="cliente-buscar" type="text" placeholder="Buscar cliente por nombre, apellido o telefono..." autocomplete="off"
+          style="width:100%; padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; box-sizing:border-box;" />
+        <input type="hidden" id="cliente_id_filtro" />
+        <div id="cliente-lista" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.12); max-height:280px; overflow-y:auto; z-index:999; margin-top:2px;"></div>
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.75rem; font-weight:600; color:#666; margin-bottom:0.25rem;">Estado</label>
+        <select id="filtro-estado" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; background:white; cursor:pointer;">
+          <option value="ACTIVA">Todos (cartera activa)</option>
+          <option value="PENDIENTE">Pendiente</option>
+          <option value="PARCIAL">Parcial</option>
+          <option value="VENCIDO">Vencido</option>
+          <option value="PAGADO">Pagado</option>
+          <option value="CANCELADO">Cancelado</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.75rem; font-weight:600; color:#666; margin-bottom:0.25rem;">Origen</label>
+        <select id="filtro-origen" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; background:white; cursor:pointer;">
+          <option value="">Todos</option>
+          <option value="PEDIDO">Pedido</option>
+          <option value="CONSIGNACION">Consignación</option>
+          <option value="MANUAL">Manual</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.75rem; font-weight:600; color:#666; margin-bottom:0.25rem;">Fecha inicial</label>
+        <input id="filtro-fecha-desde" type="date" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; box-sizing:border-box;" />
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.75rem; font-weight:600; color:#666; margin-bottom:0.25rem;">Fecha final</label>
+        <input id="filtro-fecha-hasta" type="date" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; box-sizing:border-box;" />
+      </div>
+
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+      <button
+        id="btn-limpiar-filtros"
+        onclick="limpiarFiltros()"
+        style="padding:0.5rem 0.9rem; background:#f0f0f0; color:#1a1a2e; border:none; border-radius:6px; font-size:0.8rem; font-weight:600; cursor:pointer;">
+        ✕ Limpiar filtros
+      </button>
+
+      <div style="display:flex; gap:0.6rem;">
+        <button
+          id="btn-exportar-excel"
+          onclick="exportarExcel()"
+          style="padding:0.55rem 0.9rem; background:#0a3622; color:white; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+          📊 Exportar Excel
+        </button>
+
+        <button
+          id="btn-exportar-pdf"
+          onclick="exportarPDF()"
+          style="padding:0.55rem 0.9rem; background:#842029; color:white; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+          📄 Exportar PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast global -->
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+
+  <!-- DRAWER LATERAL -->
+  <div id="drawer-backdrop" onclick="cerrarDrawer()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:998;"></div>
+  <div id="drawer-cobranza" style="display:none; position:fixed; top:0; right:0; width:440px; max-width:92vw; height:100vh; background:white; box-shadow:-6px 0 24px rgba(0,0,0,0.18); z-index:999; overflow-y:auto;">
+    <div id="drawer-contenido"></div>
+  </div>
+
+  <!-- Vista imprimible (oculta, solo se usa al generar PDF) -->
+  <div id="vista-imprimible" style="display:none;"></div>
+
+</Layout>
+
+<style>
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    #vista-imprimible, #vista-imprimible * {
+      visibility: visible;
+    }
+    #vista-imprimible {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+    }
+  }
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const COLORES_ESTADO = {
+  PENDIENTE: { bg: '#fff3cd', color: '#856404' },
+  PARCIAL:   { bg: '#cfe2ff', color: '#084298' },
+  PAGADO:    { bg: '#d1e7dd', color: '#0a3622' },
+  CANCELADO: { bg: '#f8d7da', color: '#842029' },
+};
+
+const ORIGEN_ETIQUETAS = {
+  PEDIDO:       'Pedido',
+  CONSIGNACION: 'Consignación',
+  MANUAL:       'Manual',
+};
+
+// Cartera activa = documentos cuyo estado real (no derivado) es PENDIENTE o PARCIAL.
+const ESTADOS_CARTERA_ACTIVA = ['PENDIENTE', 'PARCIAL'];
+
+let todosLosDocumentos = [];
+let documentosVisibles = [];
+let drawerAbierto = null;
+let clientesFiltro = [];
+let clienteSeleccionadoFiltro = null;
+
+// ── Función reutilizable: estado derivado del crédito ──────────────────────
+function calcularEstadoCredito(doc) {
+  const hoyIso = new Date().toISOString().slice(0, 10);
+
+  if (doc.estado === 'CANCELADO') {
+    return { clave: 'CANCELADO', etiqueta: 'Cancelado', bg: '#e9ecef', color: '#495057' };
+  }
+  if (Number(doc.monto_pendiente) <= 0) {
+    return { clave: 'LIQUIDADO', etiqueta: 'Liquidado', bg: '#d1e7dd', color: '#0a3622' };
+  }
+  if (doc.fecha_vencimiento < hoyIso) {
+    return { clave: 'VENCIDO', etiqueta: 'Vencido', bg: '#f8d7da', color: '#842029' };
+  }
+  if (doc.fecha_vencimiento === hoyIso) {
+    return { clave: 'VENCE_HOY', etiqueta: 'Vence hoy', bg: '#ffe8cc', color: '#b45309' };
+  }
+  if (Number(doc.monto_pendiente) < Number(doc.monto_original)) {
+    return { clave: 'PARCIAL', etiqueta: 'Parcialmente pagado', bg: '#cfe2ff', color: '#084298' };
+  }
+  return { clave: 'VIGENTE', etiqueta: 'Vigente', bg: '#e2d9f3', color: '#432874' };
+}
+
+// ── Estado simplificado para el reporte estilo estado de cuenta ────────────
+// VENCIDA para lo vencido; ABIERTA para vigente/parcial/vence hoy;
+// se conserva LIQUIDADA/CANCELADA solo si el usuario filtró explícitamente esos estados.
+function calcularEstadoSimplificado(doc) {
+  const est = calcularEstadoCredito(doc);
+  if (est.clave === 'VENCIDO') return 'VENCIDA';
+  if (est.clave === 'LIQUIDADO') return 'LIQUIDADA';
+  if (est.clave === 'CANCELADO') return 'CANCELADA';
+  return 'ABIERTA';
+}
+
+// ── Filtro de estado (incluye estados derivados ACTIVA / VENCIDO) ──────────
+function aplicarFiltroEstado(docs, filtro) {
+  if (filtro === 'ACTIVA') {
+    return docs.filter(d => ESTADOS_CARTERA_ACTIVA.includes(d.estado));
+  }
+  if (filtro === 'VENCIDO') {
+    return docs.filter(d =>
+      ESTADOS_CARTERA_ACTIVA.includes(d.estado) &&
+      calcularEstadoCredito(d).clave === 'VENCIDO'
+    );
+  }
+  return docs.filter(d => d.estado === filtro);
+}
+
+// ── Utilidad de fechas ──────────────────────────────────────────────────────
+function diffDias(fechaA, fechaB) {
+  if (!fechaA || !fechaB) return null;
+  const msPorDia = 1000 * 60 * 60 * 24;
+  const a = new Date(fechaA + 'T00:00:00');
+  const b = new Date(fechaB + 'T00:00:00');
+  return Math.round((a - b) / msPorDia);
+}
+
+function textoDiasRestantes(fechaVencimiento) {
+  const hoyIso = new Date().toISOString().slice(0, 10);
+  const dias = diffDias(fechaVencimiento, hoyIso);
+  if (dias === null) return '--';
+  if (dias > 0) return 'Vence en ' + dias + ' día' + (dias === 1 ? '' : 's');
+  if (dias === 0) return 'Vence hoy';
+  return 'Vencido hace ' + Math.abs(dias) + ' día' + (Math.abs(dias) === 1 ? '' : 's');
+}
+
+function formatearFechaCorta(fechaIso) {
+  if (!fechaIso) return '--';
+  const partes = fechaIso.split('-');
+  if (partes.length !== 3) return fechaIso;
+  return partes[2] + '/' + partes[1] + '/' + partes[0];
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+function normalizar(texto) {
+  return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// ── Buscador de cliente (mismo patrón usado en pedido/nuevo.astro) ─────────
+const clienteBuscarFiltro = document.getElementById('cliente-buscar');
+const clienteListaFiltro  = document.getElementById('cliente-lista');
+const clienteIdInputFiltro = document.getElementById('cliente_id_filtro');
+
+async function cargarClientesParaFiltro() {
+  try {
+    const res = await apiFetch('/api/v1/clientes');
+    if (!res) return;
+    clientesFiltro = (await res.json()).filter(c => c.activo);
+  } catch (e) {}
+}
+
+function buscarClientesFiltro(texto) {
+  if (!texto.trim()) return [];
+  const q = normalizar(texto);
+  return clientesFiltro.filter(c =>
+    normalizar(c.nombre).includes(q) ||
+    (c.telefono || '').includes(texto)
+  ).slice(0, 15);
+}
+
+function renderListaClientesFiltro(resultados) {
+  if (resultados.length === 0) { clienteListaFiltro.style.display = 'none'; return; }
+  clienteListaFiltro.innerHTML = resultados.map(c => `
+    <div data-id="${c.id}" data-nombre="${(c.nombre || '').replace(/"/g, '&quot;')}"
+      style="padding:0.6rem 0.75rem; cursor:pointer; border-bottom:1px solid #f0f0f0; font-size:0.85rem;">
+      <div style="font-weight:600; color:#1a1a2e;">${c.nombre}</div>
+      ${c.telefono ? `<div style="font-size:0.75rem; color:#888;">${c.telefono}</div>` : ''}
+    </div>`).join('');
+  clienteListaFiltro.style.display = 'block';
+
+  clienteListaFiltro.querySelectorAll('[data-id]').forEach(el => {
+    el.addEventListener('mousedown', () => {
+      clienteSeleccionadoFiltro = Number(el.dataset.id);
+      clienteIdInputFiltro.value = el.dataset.id;
+      clienteBuscarFiltro.value = el.dataset.nombre;
+      clienteListaFiltro.style.display = 'none';
+      aplicarFiltrosYRenderizar();
+    });
+  });
+}
+
+clienteBuscarFiltro.addEventListener('input', () => {
+  clienteSeleccionadoFiltro = null;
+  clienteIdInputFiltro.value = '';
+  const q = clienteBuscarFiltro.value;
+  if (!q.trim()) {
+    clienteListaFiltro.style.display = 'none';
+    aplicarFiltrosYRenderizar();
+    return;
+  }
+  renderListaClientesFiltro(buscarClientesFiltro(q));
+});
+
+clienteBuscarFiltro.addEventListener('blur', () => {
+  setTimeout(() => { clienteListaFiltro.style.display = 'none'; }, 150);
+});
+
+// ── Filtrado local combinado (texto + cliente + origen + fechas) ──────────
+function filtrarPorTexto(docs, q) {
+  if (!q.trim()) return docs;
+  const nq = normalizar(q);
+  return docs.filter(d => normalizar(d.concepto).includes(nq));
+}
+
+function filtrarPorCliente(docs, clienteId) {
+  if (!clienteId) return docs;
+  return docs.filter(d => String(d.cliente_id) === String(clienteId));
+}
+
+function filtrarPorOrigen(docs, origen) {
+  if (!origen) return docs;
+  return docs.filter(d => d.origen === origen);
+}
+
+function filtrarPorRangoFechas(docs, desde, hasta) {
+  return docs.filter(d => {
+    const fecha = d.fecha_emision;
+    if (!fecha) return true;
+    if (desde && fecha < desde) return false;
+    if (hasta && fecha > hasta) return false;
+    return true;
+  });
+}
+
+// ── Cargar documentos ────────────────────────────────────────────────────
+async function cargarCobranza() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+
+  try {
+    const res = await apiFetch('/api/v1/cobranza');
+    if (!res) return;
+
+    todosLosDocumentos = await res.json();
+
+    if (!Array.isArray(todosLosDocumentos)) {
+      estadoEl.textContent = 'Error al cargar cobranza.';
+      return;
+    }
+
+    aplicarFiltrosYRenderizar();
+
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar cobranza.';
+  }
+}
+
+function aplicarFiltrosYRenderizar() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+  const filtroEstado = document.getElementById('filtro-estado').value;
+  const filtroOrigen = document.getElementById('filtro-origen').value;
+  const fechaDesde   = document.getElementById('filtro-fecha-desde').value;
+  const fechaHasta   = document.getElementById('filtro-fecha-hasta').value;
+  const textoBusqueda = document.getElementById('buscador').value;
+
+  let docs = aplicarFiltroEstado(todosLosDocumentos, filtroEstado);
+  docs = filtrarPorCliente(docs, clienteSeleccionadoFiltro);
+  docs = filtrarPorOrigen(docs, filtroOrigen);
+  docs = filtrarPorRangoFechas(docs, fechaDesde, fechaHasta);
+  docs = filtrarPorTexto(docs, textoBusqueda);
+
+  documentosVisibles = docs;
+
+  if (docs.length === 0) {
+    estadoEl.style.display  = 'block';
+    contenido.style.display = 'none';
+    estadoEl.textContent = 'No hay documentos que coincidan con este criterio.';
+    return;
+  }
+
+  estadoEl.style.display  = 'none';
+  contenido.style.display = 'block';
+  renderTabla(docs);
+}
+
+window.limpiarFiltros = function() {
+  document.getElementById('buscador').value = '';
+  document.getElementById('cliente-buscar').value = '';
+  document.getElementById('cliente_id_filtro').value = '';
+  clienteSeleccionadoFiltro = null;
+  document.getElementById('filtro-estado').value = 'ACTIVA';
+  document.getElementById('filtro-origen').value = '';
+  document.getElementById('filtro-fecha-desde').value = '';
+  document.getElementById('filtro-fecha-hasta').value = '';
+  aplicarFiltrosYRenderizar();
+};
+
+// ── Render de la tabla ────────────────────────────────────────────────────
+function renderTabla(docs) {
+  const contenido = document.getElementById('contenido');
+
+  if (docs.length === 0) {
+    contenido.innerHTML = '<div style="text-align:center; padding:2rem; color:#888; font-size:0.9rem;">Sin resultados para ese criterio.</div>';
+    return;
+  }
+
+  contenido.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:900px;">
+        <thead>
+          <tr>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Teléfono</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Concepto</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Origen</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Monto pendiente</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Vencimiento</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${docs.map(d => {
+            const estCredito = calcularEstadoCredito(d);
+            const resaltar = estCredito.clave === 'VENCIDO' || estCredito.clave === 'VENCE_HOY';
+            const origenTexto = ORIGEN_ETIQUETAS[d.origen] || d.origen || '--';
+            return `
+              <tr style="border-bottom:1px solid #eee; ${resaltar ? 'background:#fff8f8;' : ''}" id="fila-${d.id}">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:600;">${d.cliente_nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${d.cliente_telefono || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">${d.concepto || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${origenTexto}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:600;">$${Number(d.monto_pendiente || 0).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:${resaltar ? '#842029' : '#888'}; font-weight:${resaltar ? '700' : '400'};">
+                  ${d.fecha_vencimiento || '--'} ${estCredito.clave === 'VENCIDO' ? ' ⚠️' : ''}
+                </td>
+                <td style="padding:0.75rem 1rem;">
+                  <span style="background:${estCredito.bg}; color:${estCredito.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">
+                    ${estCredito.etiqueta}
+                  </span>
+                </td>
+                <td style="padding:0.75rem 1rem;">
+                  <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+                    <button
+                      onclick="abrirDrawer(${d.id})"
+                      style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                      Ver
+                    </button>
+
+                    ${(d.estado === 'PENDIENTE' || d.estado === 'PARCIAL') ? `
+                      <button
+                        onclick="abrirModalPago(${d.id})"
+                        style="padding:0.3rem 0.65rem; background:#0a3622; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                        💳 Aplicar pago
+                      </button>
+                    ` : ''}
+
+                    <div style="position:relative; display:inline-block;">
+                      <button
+                        onclick="toggleMenu('menu-${d.id}')"
+                        style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#1a1a2e; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                        Más…
+                      </button>
+                      <div
+                        id="menu-${d.id}"
+                        style="display:none; position:absolute; right:0; top:110%; background:white; border:1px solid #ddd; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.12); z-index:100; min-width:170px; overflow:hidden;">
+                        <button
+                          onclick="cancelarDocumento(${d.id}); toggleMenu('menu-${d.id}')"
+                          ${(d.estado === 'CANCELADO' || d.estado === 'PAGADO') ? 'disabled' : ''}
+                          style="display:block; width:100%; padding:0.65rem 1rem; text-align:left; background:none; border:none; font-size:0.85rem; font-weight:600; color:${(d.estado === 'CANCELADO' || d.estado === 'PAGADO') ? '#aaa' : '#842029'}; cursor:${(d.estado === 'CANCELADO' || d.estado === 'PAGADO') ? 'not-allowed' : 'pointer'};">
+                          ✕ Cancelar documento
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ── Menú desplegable "Más…" ────────────────────────────────────────────────
+window.toggleMenu = function(id) {
+  document.querySelectorAll('[id^="menu-"]').forEach(el => {
+    if (el.id !== id) el.style.display = 'none';
+  });
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+};
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('[id^="menu-"]') && !e.target.matches('button[onclick^="toggleMenu"]')) {
+    document.querySelectorAll('[id^="menu-"]').forEach(el => {
+      el.style.display = 'none';
+    });
+  }
+});
+
+// ── Drawer lateral de detalle ─────────────────────────────────────────────
+window.abrirDrawer = async function(id) {
+  const backdrop = document.getElementById('drawer-backdrop');
+  const drawer   = document.getElementById('drawer-cobranza');
+  const contenido = document.getElementById('drawer-contenido');
+
+  drawerAbierto = id;
+  backdrop.style.display = 'block';
+  drawer.style.display   = 'block';
+  contenido.innerHTML = '<div style="padding:2rem; text-align:center; color:#999;">Cargando...</div>';
+
+  try {
+    const res = await apiFetch('/api/v1/cobranza/' + id);
+    if (!res) return;
+    const doc = await res.json();
+
+    if (doc.error) {
+      contenido.innerHTML = '<div style="padding:2rem; color:#842029;">' + doc.error + '</div>';
+      return;
+    }
+
+    renderDrawer(doc);
+    cargarResumenCliente(doc.cliente_id);
+
+  } catch (e) {
+    contenido.innerHTML = '<div style="padding:2rem; color:#842029;">Error al cargar el detalle.</div>';
+  }
+};
+
+window.cerrarDrawer = function() {
+  document.getElementById('drawer-backdrop').style.display = 'none';
+  document.getElementById('drawer-cobranza').style.display = 'none';
+  document.getElementById('drawer-contenido').innerHTML = '';
+  drawerAbierto = null;
+};
+
+function renderDrawer(doc) {
+  const contenido = document.getElementById('drawer-contenido');
+  const estCredito = calcularEstadoCredito(doc);
+  const origenTexto = ORIGEN_ETIQUETAS[doc.origen] || doc.origen || '--';
+  const diasCredito = diffDias(doc.fecha_vencimiento, doc.fecha_emision);
+  const abonado = Number(doc.monto_original || 0) - Number(doc.monto_pendiente || 0);
+  const puedeAplicarPago = doc.estado === 'PENDIENTE' || doc.estado === 'PARCIAL';
+
+  contenido.innerHTML = `
+    <div style="padding:1.5rem;">
+
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.25rem;">
+        <div>
+          <h3 style="font-size:1.05rem; font-weight:700; color:#1a1a2e; margin:0 0 0.25rem;">${doc.cliente_nombre || '--'}</h3>
+          ${doc.cliente_telefono ? `<p style="font-size:0.85rem; color:#888; margin:0 0 0.5rem;">${doc.cliente_telefono}</p>` : ''}
+          <span style="background:${estCredito.bg}; color:${estCredito.color}; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.78rem; font-weight:700;">${estCredito.etiqueta}</span>
+        </div>
+        <button onclick="cerrarDrawer()" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#999; line-height:1;">✕</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1.5rem;">
+        <div style="grid-column:1/-1; text-align:center; padding:1rem; background:#fff3cd; border-radius:8px;">
+          <div style="font-size:1.5rem; font-weight:800; color:#842029;">$${Number(doc.monto_pendiente || 0).toFixed(2)}</div>
+          <div style="font-size:0.75rem; color:#856404; font-weight:600;">Saldo pendiente</div>
+        </div>
+        <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+          <div style="font-size:1.05rem; font-weight:800; color:#1a1a2e;">$${Number(doc.monto_original || 0).toFixed(2)}</div>
+          <div style="font-size:0.7rem; color:#888;">Monto original</div>
+        </div>
+        <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+          <div style="font-size:1.05rem; font-weight:800; color:#0a3622;">$${abonado.toFixed(2)}</div>
+          <div style="font-size:0.7rem; color:#888;">Total abonado</div>
+        </div>
+      </div>
+
+      <div style="font-size:0.78rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:0.6rem; padding-bottom:0.4rem; border-bottom:1px solid #eee;">
+        Información del documento
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; margin-bottom:1.25rem; font-size:0.85rem;">
+        <div><span style="color:#888;">Origen:</span><br><strong>${origenTexto}</strong></div>
+        <div><span style="color:#888;">Documento:</span><br><strong>#${doc.id}</strong></div>
+        ${doc.pedido_folio ? `<div><span style="color:#888;">Pedido asociado:</span><br><strong>${doc.pedido_folio}</strong></div>` : ''}
+        <div style="grid-column:1/-1;"><span style="color:#888;">Concepto:</span><br><strong>${doc.concepto || '--'}</strong></div>
+        <div><span style="color:#888;">Fecha de emisión:</span><br><strong>${doc.fecha_emision || '--'}</strong></div>
+        <div><span style="color:#888;">Fecha de vencimiento:</span><br><strong>${doc.fecha_vencimiento || '--'}</strong></div>
+        ${diasCredito !== null ? `<div><span style="color:#888;">Días de crédito:</span><br><strong>${diasCredito} días</strong></div>` : ''}
+        <div><span style="color:#888;">Situación:</span><br><strong style="color:${estCredito.clave === 'VENCIDO' ? '#842029' : '#1a1a2e'};">${textoDiasRestantes(doc.fecha_vencimiento)}</strong></div>
+      </div>
+
+      <div id="resumen-cliente-box" style="background:#f0f4ff; border:1px solid #c7d2fe; border-radius:8px; padding:0.9rem; margin-bottom:1.25rem; font-size:0.85rem; color:#1a1a2e;">
+        Calculando resumen del cliente...
+      </div>
+
+      <div style="font-size:0.78rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:0.6rem; padding-bottom:0.4rem; border-bottom:1px solid #eee;">
+        Historial de pagos
+      </div>
+      ${(!doc.pagos || doc.pagos.length === 0)
+        ? '<p style="color:#999; font-size:0.85rem; margin-bottom:1.5rem;">Sin pagos registrados.</p>'
+        : `<table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin-bottom:1.5rem;">
+            <thead><tr>
+              <th style="background:#f8f9fa; padding:0.45rem 0.6rem; text-align:left; font-size:0.72rem; color:#888;">Fecha</th>
+              <th style="background:#f8f9fa; padding:0.45rem 0.6rem; text-align:left; font-size:0.72rem; color:#888;">Método</th>
+              <th style="background:#f8f9fa; padding:0.45rem 0.6rem; text-align:right; font-size:0.72rem; color:#888;">Monto</th>
+            </tr></thead>
+            <tbody>
+              ${doc.pagos.map(p => `
+                <tr style="border-bottom:1px solid #f0f0f0;">
+                  <td style="padding:0.45rem 0.6rem;">${(p.created_at || '').slice(0,10)}</td>
+                  <td style="padding:0.45rem 0.6rem;">${p.metodo || '--'}</td>
+                  <td style="padding:0.45rem 0.6rem; text-align:right; font-weight:600; color:#0a3622;">$${Number(p.monto_aplicado || 0).toFixed(2)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`}
+
+      ${puedeAplicarPago ? `
+        <button onclick="abrirModalPago(${doc.id})" style="width:100%; padding:0.75rem; background:#0a3622; color:white; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+          💳 Aplicar pago
+        </button>
+      ` : ''}
+    </div>
+  `;
+}
+
+async function cargarResumenCliente(clienteId) {
+  const box = document.getElementById('resumen-cliente-box');
+  if (!box) return;
+
+  try {
+    const res = await apiFetch('/api/v1/cobranza?cliente_id=' + clienteId);
+    if (!res) return;
+    const docs = await res.json();
+
+    if (!Array.isArray(docs)) {
+      box.innerHTML = 'No se pudo calcular el resumen del cliente.';
+      return;
+    }
+
+    const pendientes = docs.filter(d => d.estado === 'PENDIENTE' || d.estado === 'PARCIAL');
+    const saldoTotal = pendientes.reduce((s, d) => s + Number(d.monto_pendiente || 0), 0);
+
+    box.innerHTML = `
+      <strong>Documentos pendientes:</strong> ${pendientes.length}<br>
+      <strong>Saldo total:</strong> $${saldoTotal.toFixed(2)}
+    `;
+  } catch (e) {
+    box.innerHTML = 'No se pudo calcular el resumen del cliente.';
+  }
+}
+
+// ── Modal de aplicar pago ────────────────────────────────────────────────
+window.abrirModalPago = function(id) {
+  const doc = todosLosDocumentos.find(d => d.id === id);
+  if (!doc) return;
+
+  const monto = prompt('Monto a aplicar (pendiente: $' + Number(doc.monto_pendiente).toFixed(2) + '):');
+  if (!monto) return;
+  const montoNum = parseFloat(monto);
+  if (isNaN(montoNum) || montoNum <= 0) { mostrarToast('Monto inválido', 'error'); return; }
+
+  const metodo = prompt('Método de pago (ej. Transferencia, Efectivo, Tarjeta):');
+  if (!metodo) return;
+
+  aplicarPago(id, montoNum, metodo);
+};
+
+async function aplicarPago(id, monto, metodo) {
+  try {
+    const res = await apiFetch('/api/v1/cobranza/' + id + '/pago', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ monto_aplicado: monto, metodo }),
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Pago aplicado — nuevo estado: ' + data.estado);
+      await cargarCobranza();
+      if (drawerAbierto === id) await abrirDrawer(id);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo aplicar el pago'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+}
+
+// ── Cancelar documento ────────────────────────────────────────────────────
+window.cancelarDocumento = async function(id) {
+  if (!confirm('¿Seguro que deseas cancelar este documento de cobranza?')) return;
+
+  try {
+    const res = await apiFetch('/api/v1/cobranza/' + id + '/cancelar', { method: 'PATCH' });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Documento cancelado');
+      await cargarCobranza();
+      if (drawerAbierto === id) await abrirDrawer(id);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo cancelar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+// ── Agrupar documentos por cliente, preservando el orden de aparición ─────
+function agruparPorCliente(docs) {
+  const grupos = new Map();
+  docs.forEach(d => {
+    const clienteId = d.cliente_id;
+    if (!grupos.has(clienteId)) {
+      grupos.set(clienteId, {
+        cliente_id: clienteId,
+        cliente_nombre: d.cliente_nombre || '--',
+        cliente_telefono: d.cliente_telefono || '--',
+        documentos: [],
+      });
+    }
+    grupos.get(clienteId).documentos.push(d);
+  });
+  return Array.from(grupos.values());
+}
+
+// ── Exportar a Excel — formato simple tipo estado de cuenta ───────────────
+window.exportarExcel = function() {
+  if (!documentosVisibles || documentosVisibles.length === 0) {
+    mostrarToast('No hay documentos para exportar', 'error');
+    return;
+  }
+
+  const fechaHoraGeneracion = new Date().toLocaleString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  const grupos = agruparPorCliente(documentosVisibles);
+
+  const filas = [];
+
+  filas.push(['MOON LINE']);
+  filas.push(['Reporte de estado de cuenta - Por clave de cliente - Sin saldadas - Detallado']);
+  filas.push([]);
+  filas.push(['Documento Nº', 'Fecha Docto', 'Días', 'Fecha Venc', '$Importe', '$Saldo', 'Estado']);
+  filas.push([]);
+  filas.push([fechaHoraGeneracion + '  Página: 1']);
+
+  let totalImporteGeneral  = 0;
+  let totalSaldoGeneral    = 0;
+
+  grupos.forEach(grupo => {
+    grupo.documentos.forEach(d => {
+      const dias = diffDias(d.fecha_vencimiento, d.fecha_emision);
+      totalImporteGeneral += Number(d.monto_original || 0);
+      totalSaldoGeneral   += Number(d.monto_pendiente || 0);
+
+      filas.push([
+        '#' + d.id,
+        formatearFechaCorta(d.fecha_emision),
+        dias !== null ? dias : '--',
+        formatearFechaCorta(d.fecha_vencimiento),
+        Number(d.monto_original || 0),
+        Number(d.monto_pendiente || 0),
+        calcularEstadoSimplificado(d),
+      ]);
+    });
+
+    filas.push(['Cliente: ' + grupo.cliente_nombre + ' — Tel: ' + grupo.cliente_telefono]);
+    filas.push([]);
+  });
+
+  filas.push([]);
+  filas.push(['', '', '', '', totalImporteGeneral, totalSaldoGeneral, '']);
+
+  const hoja = XLSX.utils.aoa_to_sheet(filas);
+
+  hoja['!cols'] = [
+    { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 12 },
+    { wch: 14 }, { wch: 14 }, { wch: 12 },
+  ];
+
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, hoja, 'Estado de cuenta');
+
+  const fechaArchivo = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(libro, 'estado_cuenta_cobranza_' + fechaArchivo + '.xlsx');
+
+  mostrarToast('✓ Excel generado correctamente');
+};
+
+// ── Exportar a PDF (vista imprimible + window.print) ────────────────────
+window.exportarPDF = function() {
+  if (!documentosVisibles || documentosVisibles.length === 0) {
+    mostrarToast('No hay documentos para exportar', 'error');
+    return;
+  }
+
+  const resumen = {
+    clientesConAdeudo: new Set(documentosVisibles.map(d => d.cliente_id)).size,
+    documentosMostrados: documentosVisibles.length,
+    totalOriginal: documentosVisibles.reduce((s, d) => s + Number(d.monto_original || 0), 0),
+    totalAbonado: documentosVisibles.reduce((s, d) => s + (Number(d.monto_original || 0) - Number(d.monto_pendiente || 0)), 0),
+    totalPendiente: documentosVisibles.reduce((s, d) => s + Number(d.monto_pendiente || 0), 0),
+  };
+  const fechaHoraGeneracion = new Date().toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
+  const vista = document.getElementById('vista-imprimible');
+
+  vista.innerHTML = `
+    <div style="padding:1.5rem; font-family:system-ui, sans-serif;">
+      <h2 style="font-size:1.2rem; margin-bottom:0.25rem;">Cartera de Cuentas por Cobrar — Moon Line</h2>
+      <p style="font-size:0.85rem; color:#666; margin-bottom:0.75rem;">Generado el ${fechaHoraGeneracion}</p>
+
+      <div style="display:flex; gap:1.5rem; margin-bottom:1.25rem; font-size:0.85rem;">
+        <div><strong>Clientes con adeudo:</strong> ${resumen.clientesConAdeudo}</div>
+        <div><strong>Documentos pendientes:</strong> ${resumen.documentosMostrados}</div>
+        <div><strong>Total pendiente por cobrar:</strong> $${resumen.totalPendiente.toFixed(2)}</div>
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Cliente</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Teléfono</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Documento</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Pedido</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Fecha</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Vencimiento</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:right; background:#f0f0f0;">Monto original</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:right; background:#f0f0f0;">Saldo pendiente</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:right; background:#f0f0f0;">Abonado</th>
+            <th style="border:1px solid #ccc; padding:0.35rem; text-align:left; background:#f0f0f0;">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${documentosVisibles.map(d => {
+            const estCredito = calcularEstadoCredito(d);
+            const abonado = Number(d.monto_original || 0) - Number(d.monto_pendiente || 0);
+            return `
+              <tr>
+                <td style="border:1px solid #ccc; padding:0.35rem;">${d.cliente_nombre || '--'}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem;">${d.cliente_telefono || '--'}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem;">#${d.id}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem;">${d.pedido_folio || '--'}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem;">${d.fecha_emision || '--'}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem;">${d.fecha_vencimiento || '--'}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem; text-align:right;">$${Number(d.monto_original || 0).toFixed(2)}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem; text-align:right;">$${Number(d.monto_pendiente || 0).toFixed(2)}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem; text-align:right;">$${abonado.toFixed(2)}</td>
+                <td style="border:1px solid #ccc; padding:0.35rem;">${estCredito.etiqueta}</td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="6" style="border:1px solid #ccc; padding:0.5rem; text-align:right; font-weight:700; background:#f8f9fa;">TOTALES:</td>
+            <td style="border:1px solid #ccc; padding:0.5rem; text-align:right; font-weight:700; background:#f8f9fa;">$${resumen.totalOriginal.toFixed(2)}</td>
+            <td style="border:1px solid #ccc; padding:0.5rem; text-align:right; font-weight:700; background:#fff3cd; color:#842029;">$${resumen.totalPendiente.toFixed(2)}</td>
+            <td style="border:1px solid #ccc; padding:0.5rem; text-align:right; font-weight:700; background:#f8f9fa;">$${resumen.totalAbonado.toFixed(2)}</td>
+            <td style="border:1px solid #ccc; padding:0.5rem; background:#f8f9fa;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  `;
+
+  window.print();
+};
+
+// ── Filtros ───────────────────────────────────────────────────────────────
+document.getElementById('filtro-estado').addEventListener('change', aplicarFiltrosYRenderizar);
+document.getElementById('filtro-origen').addEventListener('change', aplicarFiltrosYRenderizar);
+document.getElementById('filtro-fecha-desde').addEventListener('change', aplicarFiltrosYRenderizar);
+document.getElementById('filtro-fecha-hasta').addEventListener('change', aplicarFiltrosYRenderizar);
+
+let debounceTimer = null;
+const buscador = document.getElementById('buscador');
+buscador.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(aplicarFiltrosYRenderizar, 300);
+});
+
+// ── Carga inicial ─────────────────────────────────────────────────────────
+cargarClientesParaFiltro();
+cargarCobranza();
+</script>

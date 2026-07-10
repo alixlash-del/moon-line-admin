@@ -1,0 +1,781 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Reportes">
+
+  <!-- ENCABEZADO -->
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
+    <div>
+      <h2 style="font-size:1.1rem; color:#444; margin-bottom:0.25rem;" id="titulo-reporte">Centro de Análisis</h2>
+      <p style="font-size:0.8rem; color:#888;" id="desc-reporte">Selecciona un dominio para comenzar.</p>
+    </div>
+    <div style="font-size:0.8rem; color:#aaa;" id="fecha-consulta"></div>
+  </div>
+
+  <!-- NAVEGACIÓN DE DOMINIOS -->
+  <div style="display:flex; gap:0.5rem; margin-bottom:1.5rem; flex-wrap:wrap;">
+    <button class="dom-btn activo" onclick="setDominio('ventas',this)">📊 Ventas</button>
+    <button class="dom-btn" onclick="setDominio('productos',this)">📦 Productos</button>
+    <button class="dom-btn" onclick="setDominio('inventario',this)">🏭 Inventario</button>
+    <button class="dom-btn" onclick="setDominio('clientes',this)">👥 Clientes</button>
+    <button class="dom-btn" onclick="setDominio('comisiones',this)">💰 Comisiones</button>
+    <button class="dom-btn" onclick="setDominio('antiguedad',this)">⏳ Antigüedad de saldos</button>
+    <button class="dom-btn" onclick="setDominio('rotacion',this)">🔄 Rotación de inventario</button>
+    <button class="dom-btn" onclick="setDominio('vendedores',this)">🏆 Ranking de vendedores</button>
+  </div>
+
+  <!-- BARRA DE FILTROS -->
+  <div id="barra-filtros" style="background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem;">
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+      <div style="display:flex; flex-direction:column; gap:0.3rem;">
+        <label style="font-size:0.8rem; font-weight:600; color:#444;">Período</label>
+        <select id="sel-periodo" onchange="cambiarPeriodo()"
+          style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#222; background:white;">
+          <option value="hoy">Hoy</option>
+          <option value="ayer">Ayer</option>
+          <option value="7dias">Últimos 7 días</option>
+          <option value="30dias" selected>Últimos 30 días</option>
+          <option value="semana">Esta semana</option>
+          <option value="semana_pasada">Semana pasada</option>
+          <option value="mes">Este mes</option>
+          <option value="mes_pasado">Mes pasado</option>
+          <option value="anio">Este año</option>
+          <option value="anio_pasado">Año pasado</option>
+          <option value="personalizado">Personalizado</option>
+        </select>
+      </div>
+      <div id="filtro-fechas" style="display:none; gap:0.5rem; align-items:flex-end;">
+        <div style="display:flex; flex-direction:column; gap:0.3rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:#444;">Desde</label>
+          <input type="date" id="filtro-desde" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem;" />
+        </div>
+        <div style="display:flex; flex-direction:column; gap:0.3rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:#444;">Hasta</label>
+          <input type="date" id="filtro-hasta" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem;" />
+        </div>
+      </div>
+      <div id="filtros-extra" style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:flex-end;"></div>
+      <div style="display:flex; gap:0.5rem; margin-left:auto;">
+        <button onclick="aplicarFiltros()"
+          style="background:#1a1a2e; color:white; padding:0.55rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          Actualizar
+        </button>
+        <button onclick="exportarExcel()"
+          style="background:#0a3622; color:white; padding:0.55rem 1rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          📥 Excel
+        </button>
+        <button onclick="exportarPDF()"
+          style="background:#842029; color:white; padding:0.55rem 1rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          🖨️ PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA MODO CLIENTES -->
+  <div id="barra-modo-clientes" style="display:none; background:white; border-radius:8px; padding:1rem 1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem;">
+    <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+      <button id="btn-modo-general" onclick="setModoClientes('general')"
+        style="padding:0.4rem 1rem; border:2px solid #1a1a2e; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; background:#1a1a2e; color:white;">
+        📊 Reporte general
+      </button>
+      <button id="btn-modo-individual" onclick="setModoClientes('individual')"
+        style="padding:0.4rem 1rem; border:2px solid #ddd; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; background:white; color:#444;">
+        🔍 Consulta individual
+      </button>
+    </div>
+    <!-- Buscador individual -->
+    <div id="buscador-cliente-individual" style="display:none; position:relative;">
+      <input id="input-buscar-cliente" type="text" placeholder="Buscar cliente por nombre o teléfono..."
+        style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+      <div id="lista-clientes-individual" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.12); max-height:250px; overflow-y:auto; z-index:999; margin-top:2px;"></div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div id="kpis" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:1rem; margin-bottom:1.5rem;"></div>
+
+  <!-- CONTENEDOR GRÁFICAS -->
+  <div id="contenedor-graficas" style="display:none; background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem; min-height:200px;">
+    <div style="font-size:0.8rem; font-weight:600; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:1rem;">Visualización</div>
+    <div id="grafica-slot" style="display:flex; align-items:center; justify-content:center; height:150px; color:#ccc; font-size:0.9rem;">
+      Gráficas disponibles próximamente
+    </div>
+  </div>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <div id="contenido-reporte" style="background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+    <div style="text-align:center; padding:3rem; color:#999;">Selecciona un período y haz clic en Actualizar.</div>
+  </div>
+
+  <!-- PDF -->
+  <div id="area-pdf" style="display:none;">
+    <div id="pdf-header"></div>
+    <div id="pdf-contenido"></div>
+  </div>
+
+</Layout>
+
+<style>
+  .dom-btn { padding:0.5rem 1rem; border:2px solid #ddd; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; background:white; color:#444; transition:all 0.15s; }
+  .dom-btn:hover  { border-color:#1a1a2e; color:#1a1a2e; }
+  .dom-btn.activo { background:#1a1a2e; color:white; border-color:#1a1a2e; }
+  .kpi-card { background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); border-left:4px solid #1a1a2e; }
+  .kpi-label { font-size:0.75rem; font-weight:600; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:0.5rem; }
+  .kpi-valor { font-size:1.6rem; font-weight:800; color:#1a1a2e; line-height:1; }
+  .kpi-sub   { font-size:0.75rem; color:#aaa; margin-top:0.3rem; }
+  .reporte-tabla { width:100%; border-collapse:collapse; font-size:0.85rem; }
+  .reporte-tabla th { background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem; }
+  .reporte-tabla th.right { text-align:right; }
+  .reporte-tabla td { padding:0.6rem 0.75rem; border-bottom:1px solid #f0f0f0; color:#333; }
+  .reporte-tabla td.right { text-align:right; font-weight:600; }
+  .reporte-tabla tr:last-child td { border-bottom:none; }
+  .reporte-tabla tr:nth-child(even) td { background:#fafafa; }
+  .seccion-titulo { font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin:1.5rem 0 0.75rem; padding-bottom:0.5rem; border-bottom:1px solid #eee; }
+  .expediente-stat { text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px; }
+  .expediente-stat-valor { font-size:1.4rem; font-weight:800; color:#1a1a2e; }
+  .expediente-stat-label { font-size:0.75rem; color:#888; margin-top:0.25rem; }
+  @media print {
+    body * { visibility:hidden; }
+    #area-pdf, #area-pdf * { visibility:visible; }
+    #area-pdf { position:absolute; top:0; left:0; width:100%; padding:2rem; }
+  }
+</style>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+let dominioActual   = 'ventas';
+let datosActuales   = null;
+let configNegocio   = {};
+let filtrosActuales = {};
+let modoClientes    = 'general';
+let todosClientes   = [];
+
+async function cargarConfigNegocio() {
+  try {
+    const res = await apiFetch('/api/v1/configuracion/negocio');
+    if (!res) return;
+    const lista = await res.json();
+    lista.forEach(p => { configNegocio[p.clave] = p.valor; });
+  } catch(e) {}
+}
+
+async function cargarListaClientes() {
+  try {
+    const res = await apiFetch('/api/v1/clientes');
+    if (!res) return;
+    todosClientes = (await res.json()).filter(c => c.activo);
+  } catch(e) {}
+}
+
+// ── PERÍODOS ───────────────────────────────────────────
+function calcularPeriodo(valor) {
+  const hoy = new Date();
+  const fmt = d => d.toISOString().slice(0, 10);
+  const lunes = d => { const r = new Date(d); r.setDate(d.getDate() - ((d.getDay()+6)%7)); return r; };
+  switch(valor) {
+    case 'hoy':          return { desde: fmt(hoy), hasta: fmt(hoy) };
+    case 'ayer':         { const a = new Date(hoy); a.setDate(a.getDate()-1); return { desde: fmt(a), hasta: fmt(a) }; }
+    case '7dias':        { const a = new Date(hoy); a.setDate(a.getDate()-6); return { desde: fmt(a), hasta: fmt(hoy) }; }
+    case '30dias':       { const a = new Date(hoy); a.setDate(a.getDate()-29); return { desde: fmt(a), hasta: fmt(hoy) }; }
+    case 'semana':       { const l = lunes(hoy); return { desde: fmt(l), hasta: fmt(hoy) }; }
+    case 'semana_pasada':{ const l = lunes(hoy); l.setDate(l.getDate()-7); const d = new Date(l); d.setDate(d.getDate()+6); return { desde: fmt(l), hasta: fmt(d) }; }
+    case 'mes':          return { desde: fmt(hoy).slice(0,7)+'-01', hasta: fmt(hoy) };
+    case 'mes_pasado':   { const m = new Date(hoy.getFullYear(), hoy.getMonth()-1, 1); const u = new Date(hoy.getFullYear(), hoy.getMonth(), 0); return { desde: fmt(m), hasta: fmt(u) }; }
+    case 'anio':         return { desde: hoy.getFullYear()+'-01-01', hasta: fmt(hoy) };
+    case 'anio_pasado':  return { desde: (hoy.getFullYear()-1)+'-01-01', hasta: (hoy.getFullYear()-1)+'-12-31' };
+    case 'personalizado': return { desde: document.getElementById('filtro-desde').value || null, hasta: document.getElementById('filtro-hasta').value || null };
+    default: return { desde: null, hasta: null };
+  }
+}
+
+window.cambiarPeriodo = function() {
+  const val = document.getElementById('sel-periodo').value;
+  document.getElementById('filtro-fechas').style.display = val === 'personalizado' ? 'flex' : 'none';
+};
+
+// ── DOMINIOS ───────────────────────────────────────────
+const DOMINIOS = {
+  ventas:      { titulo: 'Reporte de Ventas',      desc: 'Análisis de pedidos y facturación por período.' },
+  productos:   { titulo: 'Reporte de Productos',   desc: 'Ranking de ventas, rotación y movimientos.' },
+  inventario:  { titulo: 'Reporte de Inventario',  desc: 'Existencias, stock crítico y movimientos.' },
+  clientes:    { titulo: 'Reporte de Clientes',    desc: 'Estadísticas generales y consulta individual.' },
+  comisiones:  { titulo: 'Reporte de Comisiones',  desc: 'Estado de comisiones y ranking por vendedor.' },
+  antiguedad:  { titulo: 'Antigüedad de Saldos',   desc: 'Saldos pendientes clasificados por días de vencimiento (corte a hoy).' },
+  rotacion:    { titulo: 'Rotación de Inventario', desc: 'Índice de rotación por producto: unidades vendidas vs. existencia actual.' },
+  vendedores:  { titulo: 'Ranking de Vendedores',  desc: 'Ventas, comisiones y cumplimiento de meta del mes actual por vendedor.' },
+};
+
+window.setDominio = function(dominio, btn) {
+  dominioActual = dominio;
+  document.querySelectorAll('.dom-btn').forEach(b => b.classList.remove('activo'));
+  btn.classList.add('activo');
+  document.getElementById('titulo-reporte').textContent = DOMINIOS[dominio].titulo;
+  document.getElementById('desc-reporte').textContent   = DOMINIOS[dominio].desc;
+  renderFiltrosExtra(dominio);
+
+  const barraClientes  = document.getElementById('barra-modo-clientes');
+  const barraFiltros   = document.getElementById('barra-filtros');
+
+  if (dominio === 'clientes') {
+    barraClientes.style.display = 'block';
+    setModoClientes(modoClientes);
+  } else {
+    barraClientes.style.display = 'none';
+    barraFiltros.style.display  = 'block';
+    aplicarFiltros();
+  }
+};
+
+window.setModoClientes = function(modo) {
+  modoClientes = modo;
+  const barraFiltros  = document.getElementById('barra-filtros');
+  const buscadorInd   = document.getElementById('buscador-cliente-individual');
+  const btnGeneral    = document.getElementById('btn-modo-general');
+  const btnIndividual = document.getElementById('btn-modo-individual');
+
+  if (modo === 'general') {
+    btnGeneral.style.background    = '#1a1a2e';
+    btnGeneral.style.color         = 'white';
+    btnGeneral.style.borderColor   = '#1a1a2e';
+    btnIndividual.style.background = 'white';
+    btnIndividual.style.color      = '#444';
+    btnIndividual.style.borderColor= '#ddd';
+    barraFiltros.style.display     = 'block';
+    buscadorInd.style.display      = 'none';
+    aplicarFiltros();
+  } else {
+    btnIndividual.style.background = '#1a1a2e';
+    btnIndividual.style.color      = 'white';
+    btnIndividual.style.borderColor= '#1a1a2e';
+    btnGeneral.style.background    = 'white';
+    btnGeneral.style.color         = '#444';
+    btnGeneral.style.borderColor   = '#ddd';
+    barraFiltros.style.display     = 'none';
+    buscadorInd.style.display      = 'block';
+    document.getElementById('contenido-reporte').innerHTML =
+      '<div style="text-align:center; padding:3rem; color:#999;">Escribe el nombre o teléfono del cliente para buscarlo.</div>';
+    setTimeout(() => document.getElementById('input-buscar-cliente').focus(), 100);
+  }
+};
+
+// ── BUSCADOR INDIVIDUAL ────────────────────────────────
+function inicializarBuscadorIndividual() {
+  const input = document.getElementById('input-buscar-cliente');
+  const lista = document.getElementById('lista-clientes-individual');
+
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    if (!q) { lista.style.display = 'none'; return; }
+
+    const resultados = todosClientes.filter(c =>
+      (c.nombre || '').toLowerCase().includes(q) ||
+      (c.telefono || '').includes(q) ||
+      (c.email || '').toLowerCase().includes(q)
+    ).slice(0, 10);
+
+    if (resultados.length === 0) { lista.style.display = 'none'; return; }
+
+    lista.innerHTML = resultados.map(c => `
+      <div onmousedown="cargarExpediente(${c.id},'${(c.nombre||'').replace(/'/g,"\\'")}',this)"
+        style="padding:0.65rem 0.75rem; cursor:pointer; border-bottom:1px solid #f0f0f0; font-size:0.9rem;">
+        <div style="font-weight:600; color:#1a1a2e;">${c.nombre}</div>
+        <div style="font-size:0.8rem; color:#888;">${[c.telefono, c.ciudad].filter(Boolean).join(' · ')}</div>
+      </div>`).join('');
+    lista.style.display = 'block';
+  });
+
+  input.addEventListener('blur', () => {
+    setTimeout(() => { lista.style.display = 'none'; }, 150);
+  });
+}
+
+window.cargarExpediente = async function(id, nombre, el) {
+  document.getElementById('input-buscar-cliente').value = nombre;
+  document.getElementById('lista-clientes-individual').style.display = 'none';
+
+  const cont = document.getElementById('contenido-reporte');
+  cont.innerHTML = '<div style="text-align:center; padding:2rem; color:#999;">Cargando expediente...</div>';
+
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + id + '/expediente');
+    if (!res) return;
+    const data = await res.json();
+    if (!data.ok) { cont.innerHTML = '<div style="color:#842029; padding:1rem;">Error al cargar expediente.</div>'; return; }
+
+    const c = data.cliente;
+    const r = data.resumen;
+
+    cont.innerHTML = `
+      <!-- PERFIL -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.5rem; padding-bottom:1.5rem; border-bottom:1px solid #eee;">
+        <div>
+          <p style="font-size:1.1rem; font-weight:800; color:#1a1a2e; margin-bottom:0.5rem;">${c.nombre}</p>
+          ${c.telefono  ? `<p style="font-size:0.85rem; color:#555; margin-bottom:0.2rem;">📞 ${c.telefono}</p>` : ''}
+          ${c.email     ? `<p style="font-size:0.85rem; color:#555; margin-bottom:0.2rem;">✉️ ${c.email}</p>` : ''}
+          ${c.ciudad    ? `<p style="font-size:0.85rem; color:#555; margin-bottom:0.2rem;">📍 ${[c.ciudad, c.estado].filter(Boolean).join(', ')}</p>` : ''}
+        </div>
+        <div>
+          ${c.fecha_registro ? `<p style="font-size:0.8rem; color:#888;">Cliente desde: ${c.fecha_registro.slice(0,10)}</p>` : ''}
+          <p style="font-size:0.8rem; color:#888; margin-top:0.25rem;">
+            <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${c.activo ? '#d1e7dd' : '#f8d7da'}; color:${c.activo ? '#0a3622' : '#842029'};">
+              ${c.activo ? 'Activo' : 'Inactivo'}
+            </span>
+          </p>
+          <a href="/cliente/detalle?id=${c.id}" style="display:inline-block; margin-top:0.5rem; font-size:0.8rem; color:#1a1a2e; font-weight:600;">✏️ Editar cliente →</a>
+        </div>
+      </div>
+
+      <!-- ESTADÍSTICAS -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+        <div class="expediente-stat">
+          <div class="expediente-stat-valor">${r.total_pedidos}</div>
+          <div class="expediente-stat-label">Total pedidos</div>
+        </div>
+        <div class="expediente-stat">
+          <div class="expediente-stat-valor">$${Number(r.total_comprado||0).toLocaleString('es-MX',{minimumFractionDigits:2})}</div>
+          <div class="expediente-stat-label">Total comprado</div>
+        </div>
+        <div class="expediente-stat">
+          <div class="expediente-stat-valor">$${Number(r.ticket_promedio||0).toLocaleString('es-MX',{minimumFractionDigits:2})}</div>
+          <div class="expediente-stat-label">Ticket promedio</div>
+        </div>
+        <div class="expediente-stat">
+          <div class="expediente-stat-valor">${r.cancelados}</div>
+          <div class="expediente-stat-label">Cancelados</div>
+        </div>
+        <div class="expediente-stat">
+          <div class="expediente-stat-valor">${r.ultima_compra ? r.ultima_compra.slice(0,10) : '--'}</div>
+          <div class="expediente-stat-label">Última compra</div>
+        </div>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div class="seccion-titulo">Historial de pedidos</div>
+      ${data.pedidos.length === 0
+        ? '<p style="color:#999; font-size:0.9rem;">Sin pedidos registrados.</p>'
+        : `<table class="reporte-tabla">
+            <thead><tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Estado</th>
+              <th>Método</th>
+              <th class="right">Total</th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+              ${data.pedidos.map(p => `
+                <tr>
+                  <td style="font-weight:700;">${p.folio}</td>
+                  <td>${(p.fecha||'').slice(0,10)}</td>
+                  <td>${p.estado||'--'}</td>
+                  <td>${p.metodo_pago||'--'}</td>
+                  <td class="right">$${Number(p.total||0).toLocaleString('es-MX',{minimumFractionDigits:2})}</td>
+                  <td><a href="/pedido/detalle?folio=${p.folio}" style="font-size:0.8rem; color:#1a1a2e; font-weight:600;">Ver →</a></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`}`;
+
+  } catch(e) {
+    cont.innerHTML = '<div style="color:#842029; padding:1rem;">Error de conexión.</div>';
+  }
+};
+
+function renderFiltrosExtra(dominio) {
+  const cont = document.getElementById('filtros-extra');
+  if (dominio === 'ventas') {
+    cont.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:0.3rem;">
+        <label style="font-size:0.8rem; font-weight:600; color:#444;">Estado</label>
+        <select id="filtro-estado" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#222; background:white;">
+          <option value="">Todos</option>
+          <option value="PENDIENTE">Pendiente</option>
+          <option value="PAGO_PENDIENTE">Pago pendiente</option>
+          <option value="PAGADO">Pagado</option>
+          <option value="PREPARANDO">Preparando</option>
+          <option value="EMPACADO">Empacado</option>
+          <option value="ENVIADO">Enviado</option>
+          <option value="ENTREGADO">Entregado</option>
+          <option value="CANCELADO">Cancelado</option>
+        </select>
+      </div>`;
+  } else if (dominio === 'productos' || dominio === 'inventario' || dominio === 'rotacion') {
+    cont.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:0.3rem;">
+        <label style="font-size:0.8rem; font-weight:600; color:#444;">Línea</label>
+        <select id="filtro-linea" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#222; background:white;">
+          <option value="">Todas</option>
+          <option value="Tipo Mink">Mink</option>
+          <option value="Seda 100%">Seda</option>
+        </select>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:0.3rem;">
+        <label style="font-size:0.8rem; font-weight:600; color:#444;">Categoría</label>
+        <select id="filtro-categoria" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#222; background:white;">
+          <option value="">Todas</option>
+          <option value="Naturales">Naturales</option>
+          <option value="Sociales">Sociales</option>
+          <option value="Glam">Glam</option>
+          <option value="Dramaticas">Dramáticas</option>
+        </select>
+      </div>`;
+  } else if (dominio === 'comisiones') {
+    cont.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:0.3rem;">
+        <label style="font-size:0.8rem; font-weight:600; color:#444;">Estado</label>
+        <select id="filtro-estado" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; color:#222; background:white;">
+          <option value="">Todos</option>
+          <option value="DEVENGADA">Devengada</option>
+          <option value="APROBADA">Aprobada</option>
+          <option value="PAGADA">Pagada</option>
+          <option value="CANCELADA">Cancelada</option>
+        </select>
+      </div>`;
+  } else {
+    cont.innerHTML = '';
+  }
+}
+
+window.aplicarFiltros = async function() {
+  const periodo = document.getElementById('sel-periodo').value;
+  const { desde, hasta } = calcularPeriodo(periodo);
+  filtrosActuales = { desde, hasta };
+
+  const estado    = document.getElementById('filtro-estado')?.value    || null;
+  const linea     = document.getElementById('filtro-linea')?.value     || null;
+  const categoria = document.getElementById('filtro-categoria')?.value || null;
+
+  if (estado)    filtrosActuales.estado    = estado;
+  if (linea)     filtrosActuales.linea     = linea;
+  if (categoria) filtrosActuales.categoria = categoria;
+
+  document.getElementById('fecha-consulta').textContent = 'Generado: ' + new Date().toLocaleString('es-MX');
+
+  await Promise.all([cargarKPIs(), cargarReporte()]);
+};
+
+async function cargarKPIs() {
+  const res = await apiFetch('/api/v1/reportes/kpis');
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok) return;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi-card" style="border-left-color:#1a1a2e;">
+      <div class="kpi-label">Ventas hoy</div>
+      <div class="kpi-valor">$${Number(data.ventas_dia?.total||0).toLocaleString('es-MX',{minimumFractionDigits:2})}</div>
+      <div class="kpi-sub">${data.ventas_dia?.pedidos||0} pedidos</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#0a3622;">
+      <div class="kpi-label">Ventas del mes</div>
+      <div class="kpi-valor">$${Number(data.ventas_mes?.total||0).toLocaleString('es-MX',{minimumFractionDigits:2})}</div>
+      <div class="kpi-sub">${data.ventas_mes?.pedidos||0} pedidos · $${Number(data.ventas_mes?.cobrado||0).toLocaleString('es-MX',{minimumFractionDigits:2})} cobrado</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#084298;">
+      <div class="kpi-label">Pedidos activos</div>
+      <div class="kpi-valor">${(data.pedidos_por_estado||[]).reduce((s,p)=>s+p.total,0)}</div>
+      <div class="kpi-sub">${(data.pedidos_por_estado||[]).map(p=>p.estado+': '+p.total).join(' · ')}</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#842029;">
+      <div class="kpi-label">Inventario crítico</div>
+      <div class="kpi-valor">${data.inventario?.criticos||0}</div>
+      <div class="kpi-sub">${data.inventario?.agotados||0} agotados · ${data.inventario?.total_productos||0} total</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#b45309;">
+      <div class="kpi-label">Nuevos clientes (mes)</div>
+      <div class="kpi-valor">${data.clientes_mes?.nuevos||0}</div>
+      <div class="kpi-sub">Este mes</div>
+    </div>`;
+}
+
+async function cargarReporte() {
+  const cont = document.getElementById('contenido-reporte');
+  cont.innerHTML = '<div style="text-align:center; padding:2rem; color:#999;">Cargando...</div>';
+
+  const params = new URLSearchParams();
+  if (filtrosActuales.desde)     params.set('desde',    filtrosActuales.desde);
+  if (filtrosActuales.hasta)     params.set('hasta',    filtrosActuales.hasta);
+  if (filtrosActuales.estado)    params.set('estado',   filtrosActuales.estado);
+  if (filtrosActuales.linea)     params.set('linea',    filtrosActuales.linea);
+  if (filtrosActuales.categoria) params.set('categoria',filtrosActuales.categoria);
+  params.set('limite', '100');
+
+  const res = await apiFetch('/api/v1/reportes/' + dominioActual + '?' + params.toString());
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok) { cont.innerHTML = '<div style="text-align:center; padding:2rem; color:#842029;">Error al cargar reporte.</div>'; return; }
+
+  datosActuales = data;
+  renderReporte(data);
+}
+
+function renderReporte(data) {
+  const cont = document.getElementById('contenido-reporte');
+  if (dominioActual === 'ventas')     { cont.innerHTML = renderVentas(data);     return; }
+  if (dominioActual === 'productos')  { cont.innerHTML = renderProductos(data);  return; }
+  if (dominioActual === 'inventario') { cont.innerHTML = renderInventario(data); return; }
+  if (dominioActual === 'clientes')   { cont.innerHTML = renderClientes(data);   return; }
+  if (dominioActual === 'comisiones') { cont.innerHTML = renderComisiones(data); return; }
+  if (dominioActual === 'antiguedad') { cont.innerHTML = renderAntiguedad(data); return; }
+  if (dominioActual === 'rotacion')   { cont.innerHTML = renderRotacion(data);   return; }
+  if (dominioActual === 'vendedores') { cont.innerHTML = renderVendedores(data); return; }
+}
+
+function fmt$(n) { return '$' + Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2}); }
+function fmtN(n) { return Number(n||0).toLocaleString('es-MX'); }
+
+function renderVentas(data) {
+  const r = data.resumen || {};
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;">
+        <div style="font-size:1.4rem; font-weight:800; color:#1a1a2e;">${fmtN(r.total_pedidos)}</div>
+        <div style="font-size:0.75rem; color:#888;">Total pedidos</div>
+      </div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;">
+        <div style="font-size:1.4rem; font-weight:800; color:#0a3622;">${fmt$(r.total_ventas)}</div>
+        <div style="font-size:0.75rem; color:#888;">Total ventas</div>
+      </div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;">
+        <div style="font-size:1.4rem; font-weight:800; color:#084298;">${fmt$(r.total_cobrado)}</div>
+        <div style="font-size:0.75rem; color:#888;">Total cobrado</div>
+      </div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;">
+        <div style="font-size:1.4rem; font-weight:800; color:#b45309;">${fmt$(r.ticket_promedio)}</div>
+        <div style="font-size:0.75rem; color:#888;">Ticket promedio</div>
+      </div>
+    </div>
+    <div class="seccion-titulo">Por método de pago</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Método</th><th class="right">Pedidos</th><th class="right">Total</th></tr></thead>
+      <tbody>${(data.por_metodo||[]).map(m=>`<tr><td>${m.metodo||'--'}</td><td class="right">${fmtN(m.pedidos)}</td><td class="right">${fmt$(m.total)}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Detalle de pedidos</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Estado</th><th>Método</th><th class="right">Total</th></tr></thead>
+      <tbody>${(data.detalle||[]).map(p=>`<tr><td style="font-weight:700;">${p.folio}</td><td>${(p.fecha||'').slice(0,10)}</td><td>${p.cliente_nombre||'--'}</td><td>${p.estado||'--'}</td><td>${p.metodo_pago||'--'}</td><td class="right">${fmt$(p.total)}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function renderProductos(data) {
+  return `
+    <div class="seccion-titulo">Más vendidos</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Código</th><th>Nombre</th><th>Línea</th><th>Categoría</th><th class="right">Unidades</th><th class="right">Total</th></tr></thead>
+      <tbody>${(data.mas_vendidos||[]).map(p=>`<tr><td style="font-weight:700;">${p.codigo}</td><td>${p.nombre||'--'}</td><td>${p.linea||'--'}</td><td>${p.categoria||'--'}</td><td class="right">${fmtN(p.unidades_vendidas)}</td><td class="right">${fmt$(p.total_ventas)}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Sin movimiento en el período</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Código</th><th>Nombre</th><th>Línea</th><th>Categoría</th><th class="right">Existencia</th></tr></thead>
+      <tbody>${(data.sin_movimiento||[]).map(p=>`<tr><td style="font-weight:700;">${p.codigo}</td><td>${p.nombre||'--'}</td><td>${p.linea||'--'}</td><td>${p.categoria||'--'}</td><td class="right">${fmtN(p.existencia_actual)}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function renderInventario(data) {
+  const r = data.resumen || {};
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#1a1a2e;">${fmtN(r.total_productos)}</div><div style="font-size:0.75rem; color:#888;">Total productos</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#0a3622;">${fmtN(r.ok)}</div><div style="font-size:0.75rem; color:#888;">En buen estado</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#b45309;">${fmtN(r.criticos)}</div><div style="font-size:0.75rem; color:#888;">Stock crítico</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#842029;">${fmtN(r.agotados)}</div><div style="font-size:0.75rem; color:#888;">Agotados</div></div>
+    </div>
+    <div class="seccion-titulo">Stock crítico y agotados</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Código</th><th>Nombre</th><th>Línea</th><th class="right">Existencia</th><th class="right">Mínimo</th><th>Estado</th></tr></thead>
+      <tbody>${(data.bajo_stock||[]).map(p=>`<tr><td style="font-weight:700;">${p.codigo}</td><td>${p.nombre||'--'}</td><td>${p.linea||'--'}</td><td class="right" style="color:#842029;font-weight:700;">${fmtN(p.existencia_actual)}</td><td class="right">${fmtN(p.stock_minimo)}</td><td><span style="background:#f8d7da;color:#842029;padding:0.1rem 0.4rem;border-radius:4px;font-size:0.75rem;font-weight:700;">CRÍTICO</span></td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Últimos movimientos</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Fecha</th><th>Código</th><th>Tipo</th><th class="right">Cantidad</th><th class="right">Anterior</th><th class="right">Nueva</th><th>Referencia</th></tr></thead>
+      <tbody>${(data.movimientos||[]).map(m=>`<tr><td>${(m.fecha||'').slice(0,10)}</td><td style="font-weight:700;">${m.codigo}</td><td>${m.tipo}</td><td class="right">${fmtN(m.cantidad)}</td><td class="right">${fmtN(m.existencia_anterior)}</td><td class="right">${fmtN(m.existencia_nueva)}</td><td style="font-size:0.8rem;color:#666;">${m.referencia||'--'}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function renderClientes(data) {
+  const r = data.resumen || {};
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#1a1a2e;">${fmtN(r.total_clientes)}</div><div style="font-size:0.75rem; color:#888;">Total clientes</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#0a3622;">${fmtN(r.activos)}</div><div style="font-size:0.75rem; color:#888;">Activos</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#084298;">${fmtN(r.nuevos_30_dias)}</div><div style="font-size:0.75rem; color:#888;">Nuevos (30 días)</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#b45309;">${fmtN(r.con_pedidos)}</div><div style="font-size:0.75rem; color:#888;">Con pedidos</div></div>
+    </div>
+    <div class="seccion-titulo">Mejores clientes</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Nombre</th><th>Ciudad</th><th class="right">Pedidos</th><th class="right">Total compras</th><th class="right">Ticket prom.</th><th>Último pedido</th></tr></thead>
+      <tbody>${(data.mejores||[]).map(c=>`<tr><td style="font-weight:600;">${c.nombre}</td><td>${c.ciudad||'--'}</td><td class="right">${fmtN(c.total_pedidos)}</td><td class="right">${fmt$(c.total_compras)}</td><td class="right">${fmt$(c.ticket_promedio)}</td><td>${(c.ultimo_pedido||'').slice(0,10)}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Clientes inactivos (+90 días)</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Nombre</th><th>Teléfono</th><th>Ciudad</th><th class="right">Pedidos</th><th>Último pedido</th></tr></thead>
+      <tbody>${(data.inactivos||[]).map(c=>`<tr><td style="font-weight:600;">${c.nombre}</td><td>${c.telefono||'--'}</td><td>${c.ciudad||'--'}</td><td class="right">${fmtN(c.total_pedidos)}</td><td>${c.ultimo_pedido?c.ultimo_pedido.slice(0,10):'Nunca'}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+// ── NUEVO — Entregable C2.1: Estado de comisiones ─────────────────────
+function renderComisiones(data) {
+  const r = data.resumen || {};
+  const ESTADO_COLOR = {
+    devengada: '#084298',
+    aprobada:  '#b45309',
+    pagada:    '#0a3622',
+    cancelada: '#842029',
+  };
+  const ESTADO_LABEL = {
+    devengada: 'Devengada',
+    aprobada:  'Aprobada',
+    pagada:    'Pagada',
+    cancelada: 'Cancelada',
+  };
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      ${['devengada','aprobada','pagada','cancelada'].map(k => `
+        <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;">
+          <div style="font-size:1.4rem; font-weight:800; color:${ESTADO_COLOR[k]};">${fmt$(r[k]?.monto)}</div>
+          <div style="font-size:0.75rem; color:#888;">${ESTADO_LABEL[k]} · ${fmtN(r[k]?.cantidad)}</div>
+        </div>`).join('')}
+    </div>
+    <div class="seccion-titulo">Ranking por vendedor</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Vendedor</th><th>Código</th><th class="right">Comisiones</th><th class="right">Total</th></tr></thead>
+      <tbody>${(data.ranking||[]).map(v=>`<tr><td style="font-weight:600;">${v.vendedor_nombre||'--'}</td><td>${v.vendedor_codigo||'--'}</td><td class="right">${fmtN(v.cantidad_comisiones)}</td><td class="right">${fmt$(v.total_comisiones)}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Detalle de comisiones</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Vendedor</th><th>Pedido</th><th>Plan</th><th class="right">Base</th><th class="right">%</th><th class="right">Comisión</th><th>Estado</th><th>Devengada</th></tr></thead>
+      <tbody>${(data.detalle||[]).map(c=>`<tr><td style="font-weight:600;">${c.vendedor_nombre||'--'}</td><td>${c.pedido_folio||'--'}</td><td>${c.plan_nombre||'--'}</td><td class="right">${fmt$(c.monto_base)}</td><td class="right">${c.porcentaje}%</td><td class="right">${fmt$(c.monto_comision)}</td><td>${c.estado||'--'}</td><td>${(c.fecha_devengada||'').slice(0,10)}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+// ── NUEVO — Entregable C2.2: Antigüedad de saldos ─────────────────────
+function renderAntiguedad(data) {
+  const r = data.resumen || {};
+  const BUCKETS = [
+    { key: 'corriente',  color: '#0a3622' },
+    { key: 'dias_1_30',  color: '#084298' },
+    { key: 'dias_31_60', color: '#b45309' },
+    { key: 'dias_61_90', color: '#842029' },
+    { key: 'dias_90_mas',color: '#5c0011' },
+  ];
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      ${BUCKETS.map(b => `
+        <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;">
+          <div style="font-size:1.4rem; font-weight:800; color:${b.color};">${fmt$(r[b.key]?.monto)}</div>
+          <div style="font-size:0.75rem; color:#888;">${r[b.key]?.label || b.key} · ${fmtN(r[b.key]?.cantidad)}</div>
+        </div>`).join('')}
+    </div>
+    <div class="seccion-titulo">Saldo por cliente</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Cliente</th><th class="right">Documentos</th><th class="right">Total pendiente</th><th class="right">Días máx. vencido</th></tr></thead>
+      <tbody>${(data.por_cliente||[]).map(c=>`<tr><td style="font-weight:600;">${c.cliente_nombre||'--'}</td><td class="right">${fmtN(c.cantidad_documentos)}</td><td class="right">${fmt$(c.total_pendiente)}</td><td class="right">${c.dias_max_vencido>0?c.dias_max_vencido+' días':'Al corriente'}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Detalle de documentos pendientes</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Cliente</th><th>Concepto</th><th class="right">Monto</th><th>Vencimiento</th><th>Estado</th><th class="right">Días vencido</th></tr></thead>
+      <tbody>${(data.detalle||[]).map(d=>`<tr><td style="font-weight:600;">${d.cliente_nombre||'--'}</td><td>${d.concepto||'--'}</td><td class="right">${fmt$(d.monto_pendiente)}</td><td>${d.fecha_vencimiento||'--'}</td><td>${d.estado||'--'}</td><td class="right" style="color:${d.dias_vencido>0?'#842029':'#0a3622'};">${d.dias_vencido>0?d.dias_vencido:'0'}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+// ── NUEVO — Entregable C2.3: Rotación de inventario ───────────────────
+// Fórmula: índice_rotación = unidades_salida (VENTA) en el período / existencia_actual.
+// Ver documentación completa de la fórmula y su limitación conocida en
+// reportes/rotacion.js (backend). Aquí solo se renderiza lo que ya llega calculado.
+function renderRotacion(data) {
+  const r = data.resumen || {};
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#1a1a2e;">${fmtN(r.unidades_vendidas)}</div><div style="font-size:0.75rem; color:#888;">Unidades vendidas</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#084298;">${fmtN(r.productos_con_movimiento)}</div><div style="font-size:0.75rem; color:#888;">Productos con movimiento</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#0a3622;">${(r.rotacion_promedio||0).toFixed(2)}</div><div style="font-size:0.75rem; color:#888;">Índice de rotación promedio</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#842029;">${fmtN(r.productos_sin_rotacion)}</div><div style="font-size:0.75rem; color:#888;">Sin rotación en el período</div></div>
+    </div>
+    <div class="seccion-titulo">Mayor rotación</div>
+    <table class="reporte-tabla" style="margin-bottom:1.5rem;">
+      <thead><tr><th>Código</th><th>Nombre</th><th>Línea</th><th>Categoría</th><th class="right">Unidades vendidas</th><th class="right">Existencia</th><th class="right">Índice</th></tr></thead>
+      <tbody>${(data.mayor_rotacion||[]).map(p=>`<tr><td style="font-weight:700;">${p.codigo}</td><td>${p.nombre||'--'}</td><td>${p.linea||'--'}</td><td>${p.categoria||'--'}</td><td class="right">${fmtN(p.unidades_salida)}</td><td class="right">${fmtN(p.existencia_actual)}</td><td class="right" style="color:${p.indice_rotacion===null?'#aaa':(p.indice_rotacion>=1?'#0a3622':'#b45309')};">${p.indice_rotacion===null?'N/D':p.indice_rotacion}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="seccion-titulo">Sin rotación en el período (con stock disponible)</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Código</th><th>Nombre</th><th>Línea</th><th>Categoría</th><th class="right">Existencia</th></tr></thead>
+      <tbody>${(data.sin_rotacion||[]).map(p=>`<tr><td style="font-weight:700;">${p.codigo}</td><td>${p.nombre||'--'}</td><td>${p.linea||'--'}</td><td>${p.categoria||'--'}</td><td class="right">${fmtN(p.existencia_actual)}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+// ── NUEVO — Entregable C2.4: Ranking de vendedores ────────────────────
+function renderVendedores(data) {
+  const r = data.resumen || {};
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#1a1a2e;">${fmtN(r.vendedores_activos)}</div><div style="font-size:0.75rem; color:#888;">Vendedores activos</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#0a3622;">${fmt$(r.total_ventas)}</div><div style="font-size:0.75rem; color:#888;">Ventas del período</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#b45309;">${fmt$(r.total_comisiones)}</div><div style="font-size:0.75rem; color:#888;">Comisiones del período</div></div>
+      <div style="text-align:center; padding:1rem; background:#f8f9fa; border-radius:8px;"><div style="font-size:1.4rem; font-weight:800; color:#084298;">${r.cumplimiento_promedio!==null?r.cumplimiento_promedio+'%':'N/D'}</div><div style="font-size:0.75rem; color:#888;">Cumplimiento meta ${r.periodo_meta||''}</div></div>
+    </div>
+    <div class="seccion-titulo">Ranking por ventas</div>
+    <table class="reporte-tabla">
+      <thead><tr><th>Vendedor</th><th>Código</th><th>Zona</th><th class="right">Ventas</th><th class="right">Pedidos</th><th class="right">Comisiones</th><th class="right">Meta (${r.periodo_meta||'mes actual'})</th><th class="right">Cumplimiento</th></tr></thead>
+      <tbody>${(data.detalle||[]).map(v=>`<tr><td style="font-weight:600;">${v.vendedor_nombre||'--'}</td><td>${v.vendedor_codigo||'--'}</td><td>${v.zona||'--'}</td><td class="right">${fmt$(v.total_ventas)}</td><td class="right">${fmtN(v.cantidad_ventas)}</td><td class="right">${fmt$(v.total_comisiones)}</td><td class="right">${v.meta_mes_actual!==null?fmt$(v.meta_mes_actual):'Sin meta'}</td><td class="right" style="color:${v.cumplimiento_pct===null?'#aaa':(v.cumplimiento_pct>=100?'#0a3622':'#b45309')};">${v.cumplimiento_pct!==null?v.cumplimiento_pct+'%':'N/D'}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+window.exportarExcel = function() {
+  if (!datosActuales) { alert('Genera un reporte primero.'); return; }
+  import('https://cdn.sheetjs.com/xlsx-0.20.1/package/xlsx.mjs').then(XLSX => {
+    let filas = [];
+    if (dominioActual === 'ventas') {
+      filas = (datosActuales.detalle||[]).map(p=>({Folio:p.folio,Fecha:(p.fecha||'').slice(0,10),Cliente:p.cliente_nombre,Estado:p.estado,Método:p.metodo_pago,Total:p.total}));
+    } else if (dominioActual === 'productos') {
+      filas = (datosActuales.mas_vendidos||[]).map(p=>({Código:p.codigo,Nombre:p.nombre,Línea:p.linea,Categoría:p.categoria,Unidades:p.unidades_vendidas,Total:p.total_ventas}));
+    } else if (dominioActual === 'inventario') {
+      filas = (datosActuales.existencias||[]).map(p=>({Código:p.codigo,Nombre:p.nombre,Línea:p.linea,Categoría:p.categoria,Existencia:p.existencia_actual,Mínimo:p.stock_minimo,Estado:p.estado}));
+    } else if (dominioActual === 'clientes') {
+      filas = (datosActuales.mejores||[]).map(c=>({Nombre:c.nombre,Teléfono:c.telefono,Ciudad:c.ciudad,Pedidos:c.total_pedidos,'Total compras':c.total_compras,'Último pedido':(c.ultimo_pedido||'').slice(0,10)}));
+    } else if (dominioActual === 'comisiones') {
+      filas = (datosActuales.detalle||[]).map(c=>({Vendedor:c.vendedor_nombre,Pedido:c.pedido_folio,Plan:c.plan_nombre,'Monto base':c.monto_base,'%':c.porcentaje,Comisión:c.monto_comision,Estado:c.estado,Devengada:(c.fecha_devengada||'').slice(0,10)}));
+    } else if (dominioActual === 'antiguedad') {
+      filas = (datosActuales.detalle||[]).map(d=>({Cliente:d.cliente_nombre,Concepto:d.concepto,Monto:d.monto_pendiente,Vencimiento:d.fecha_vencimiento,Estado:d.estado,'Días vencido':d.dias_vencido}));
+    } else if (dominioActual === 'rotacion') {
+      filas = (datosActuales.mayor_rotacion||[]).map(p=>({Código:p.codigo,Nombre:p.nombre,Línea:p.linea,Categoría:p.categoria,'Unidades vendidas':p.unidades_salida,Existencia:p.existencia_actual,Índice:p.indice_rotacion}));
+    } else if (dominioActual === 'vendedores') {
+      filas = (datosActuales.detalle||[]).map(v=>({Vendedor:v.vendedor_nombre,Código:v.vendedor_codigo,Zona:v.zona,Ventas:v.total_ventas,Pedidos:v.cantidad_ventas,Comisiones:v.total_comisiones,Meta:v.meta_mes_actual,'Cumplimiento %':v.cumplimiento_pct}));
+    }
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(filas);
+    XLSX.utils.book_append_sheet(wb, ws, dominioActual);
+    XLSX.writeFile(wb, 'reporte-' + dominioActual + '-' + new Date().toISOString().slice(0,10) + '.xlsx');
+  });
+};
+
+window.exportarPDF = function() {
+  if (!datosActuales) { alert('Genera un reporte primero.'); return; }
+  const negocio = configNegocio['negocio_nombre'] || 'Moon Line Lashes';
+  const usuario = JSON.parse(localStorage.getItem('ml_usuario') || '{}');
+  const periodo = filtrosActuales.desde && filtrosActuales.hasta
+    ? filtrosActuales.desde + ' → ' + filtrosActuales.hasta : 'Sin filtro de fecha';
+  document.getElementById('pdf-header').innerHTML = `
+    <div style="border-bottom:2px solid #1a1a2e; padding-bottom:1rem; margin-bottom:1.5rem;">
+      <h1 style="font-size:1.4rem; font-weight:800; color:#1a1a2e; margin:0 0 0.25rem;">${negocio}</h1>
+      <h2 style="font-size:1rem; font-weight:600; color:#444; margin:0 0 1rem;">${DOMINIOS[dominioActual]?.titulo}</h2>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; font-size:0.8rem; color:#666;">
+        <div><strong>Período:</strong> ${periodo}</div>
+        <div><strong>Generado:</strong> ${new Date().toLocaleString('es-MX')}</div>
+        <div><strong>Usuario:</strong> ${usuario.nombre||'--'}</div>
+        <div><strong>Rol:</strong> ${usuario.rol||'--'}</div>
+      </div>
+    </div>`;
+  document.getElementById('pdf-contenido').innerHTML = document.getElementById('contenido-reporte').innerHTML;
+  document.getElementById('area-pdf').style.display = 'block';
+  window.print();
+  document.getElementById('area-pdf').style.display = 'none';
+};
+
+// ── INICIO ─────────────────────────────────────────────
+cargarConfigNegocio();
+cargarListaClientes().then(() => inicializarBuscadorIndividual());
+renderFiltrosExtra('ventas');
+aplicarFiltros();
+</script>

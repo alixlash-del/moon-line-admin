@@ -1,0 +1,157 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Nuevo Cliente">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Nuevo cliente</h2>
+    <a href="/clientes" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+  </div>
+
+  <div style="display:grid; gap:1.5rem; max-width:750px;">
+
+    <!-- DATOS DEL CLIENTE -->
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Datos del cliente</h3>
+      <div id="msg" style="display:none; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+      <div style="display:grid; gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+          <input id="nombre" type="text" placeholder="Nombre completo" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Teléfono</label>
+            <input id="telefono" type="text" placeholder="3311234567" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Correo electrónico</label>
+            <input id="email" type="email" placeholder="correo@ejemplo.com" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Notas internas</label>
+          <textarea id="notas" rows="3" placeholder="Observaciones, preferencias, referencias..." style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; resize:vertical;"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIRECCIÓN PRINCIPAL -->
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:0.5rem;">Dirección principal</h3>
+      <p style="font-size:0.78rem; color:#888; margin-bottom:1.25rem;">El Código Postal permitirá autocompletar Estado, Municipio y Colonia en una versión futura.</p>
+      <div style="display:grid; gap:1rem;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">País</label>
+            <input id="pais" type="text" placeholder="México" value="México" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Código Postal</label>
+            <input id="codigo_postal" type="text" placeholder="44100" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Estado</label>
+            <input id="estado" type="text" placeholder="Jalisco" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Municipio / Alcaldía</label>
+            <input id="municipio" type="text" placeholder="Guadalajara" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Ciudad</label>
+            <input id="ciudad" type="text" placeholder="Guadalajara" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Colonia</label>
+            <input id="colonia" type="text" placeholder="Centro" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Calle</label>
+          <input id="calle" type="text" placeholder="Av. Juárez" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Número exterior</label>
+            <input id="numero_exterior" type="text" placeholder="123" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Número interior</label>
+            <input id="numero_interior" type="text" placeholder="Depto 4" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button id="btn-guardar" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+      Guardar cliente
+    </button>
+
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+document.getElementById('btn-guardar').addEventListener('click', async () => {
+  const msg = document.getElementById('msg');
+  const btn = document.getElementById('btn-guardar');
+
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) {
+    msg.style.cssText = 'display:block; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'El nombre es obligatorio.';
+    return;
+  }
+
+  const body = {
+    nombre,
+    telefono:        document.getElementById('telefono').value.trim()        || null,
+    email:           document.getElementById('email').value.trim()           || null,
+    notas:           document.getElementById('notas').value.trim()           || null,
+    pais:            document.getElementById('pais').value.trim()            || 'México',
+    codigo_postal:   document.getElementById('codigo_postal').value.trim()   || null,
+    estado:          document.getElementById('estado').value.trim()          || null,
+    municipio:       document.getElementById('municipio').value.trim()       || null,
+    ciudad:          document.getElementById('ciudad').value.trim()          || null,
+    colonia:         document.getElementById('colonia').value.trim()         || null,
+    calle:           document.getElementById('calle').value.trim()           || null,
+    numero_exterior: document.getElementById('numero_exterior').value.trim() || null,
+    numero_interior: document.getElementById('numero_interior').value.trim() || null,
+  };
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    const res = await apiFetch('/api/v1/clientes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      msg.style.cssText = 'display:block; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent = 'Cliente ' + data.nombre + ' creado correctamente.';
+      setTimeout(() => window.location.href = '/clientes', 1500);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error al guardar.';
+      btn.disabled    = false;
+      btn.textContent = 'Guardar cliente';
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexion.';
+    btn.disabled    = false;
+    btn.textContent = 'Guardar cliente';
+  }
+});
+</script>

@@ -1,45 +1,81 @@
 ---
 import Layout from '../layouts/Layout.astro';
-
-const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
-
-let productos = [];
-try {
-  const res = await fetch(`${API}/api/productos`);
-  productos = await res.json();
-} catch (e) {
-  productos = [];
-}
 ---
 
 <Layout title="Productos">
-  <h2 style="font-size:1.1rem; margin-bottom:1rem; color:#444;">Productos</h2>
-  {productos.length === 0 ? (
-    <p style="text-align:center; padding:3rem; color:#999;">No hay productos registrados.</p>
-  ) : (
-    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
-      <thead>
-        <tr>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Código</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nombre</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Categoría</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Precio base</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
-        </tr>
-      </thead>
-      <tbody>
-        {productos.map((p: any) => (
-          <tr style="border-bottom:1px solid #eee;">
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.codigo}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.nombre}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{p.categoria_nombre ?? '—'}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">${Number(p.precio_base).toFixed(2)}</td>
-            <td style={`padding:0.75rem 1rem; font-size:0.9rem; font-weight:600; color:${p.activo ? '#0a3622' : '#842029'};`}>
-              {p.activo ? 'Activo' : 'Inactivo'}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Productos</h2>
+    <a href="/producto/nuevo" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600;">+ Nuevo producto</a>
+  </div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
 </Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const ESTADO_CONFIG = {
+  ACTIVO:   { label: 'Activo',   bg: '#d1e7dd', color: '#0a3622' },
+  AGOTADO:  { label: 'Agotado',  bg: '#ffe8cc', color: '#b45309' },
+  INACTIVO: { label: 'Inactivo', bg: '#e9ecef', color: '#495057' },
+};
+
+async function cargarProductos() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  try {
+    const res = await apiFetch('/api/v1/productos');
+    if (!res) return;
+
+    const productos = await res.json();
+
+    if (!Array.isArray(productos) || productos.length === 0) {
+      estadoEl.textContent = 'No hay productos registrados.';
+      return;
+    }
+
+    estadoEl.style.display  = 'none';
+    contenido.style.display = 'block';
+    contenido.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <thead>
+          <tr>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Codigo</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nombre</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Material</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Precio base</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${productos.map(p => {
+            const cfg = ESTADO_CONFIG[p.estado] || ESTADO_CONFIG['ACTIVO'];
+            return `
+              <tr style="border-bottom:1px solid #eee; ${p.estado !== 'ACTIVO' ? 'opacity:0.75;' : ''}">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${p.codigo}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">${p.nombre}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">${p.material || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right;">$${Number(p.precio_base).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem;">
+                  <span style="display:inline-block; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${cfg.bg}; color:${cfg.color};">
+                    ${cfg.label}
+                  </span>
+                </td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">
+                  <a href="/producto/detalle?id=${p.id}" style="color:#1a1a2e; font-weight:600; text-decoration:none;">Editar</a>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar productos.';
+  }
+}
+
+cargarProductos();
+</script>

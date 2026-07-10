@@ -1,0 +1,304 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Nuevo documento de cobranza">
+
+  <div style="max-width:600px; margin:0 auto;">
+    <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1.5rem;">
+      <a href="/cobranza" style="color:#1a1a2e; text-decoration:none; font-size:1.2rem;">←</a>
+      <h2 style="font-size:1.1rem; color:#444; margin:0;">Nuevo documento de cobranza</h2>
+    </div>
+
+    <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+    <form id="form-cobranza" style="background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); display:flex; flex-direction:column; gap:1rem;">
+
+      <div style="position:relative;">
+        <label style="display:block; font-size:0.85rem; font-weight:600; color:#444; margin-bottom:0.3rem;">Cliente *</label>
+        <input id="buscar-cliente" type="text" placeholder="Buscar cliente por nombre..." autocomplete="off"
+          style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        <input type="hidden" id="cliente_id" required />
+        <div id="lista-clientes" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.12); max-height:220px; overflow-y:auto; z-index:999; margin-top:2px;"></div>
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.85rem; font-weight:600; color:#444; margin-bottom:0.3rem;">Concepto *</label>
+        <input id="concepto" type="text" required placeholder="Ej. Saldo pendiente pedido ML-000021"
+          style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; color:#444; margin-bottom:0.3rem;">Monto *</label>
+          <input id="monto" type="number" min="0.01" step="0.01" required placeholder="0.00"
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; color:#444; margin-bottom:0.3rem;">Fecha de vencimiento *</label>
+          <input id="fecha_vencimiento" type="date" required
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+      </div>
+
+      <div style="position:relative;">
+        <label style="display:block; font-size:0.85rem; font-weight:600; color:#444; margin-bottom:0.3rem;">Pedido asociado (opcional)</label>
+        <input id="buscar-pedido" type="text" placeholder="Buscar por folio o nombre de cliente..." autocomplete="off"
+          style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        <input type="hidden" id="pedido_id" />
+        <div id="lista-pedidos" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.12); max-height:280px; overflow-y:auto; z-index:999; margin-top:2px;"></div>
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.85rem; font-weight:600; color:#444; margin-bottom:0.3rem;">Notas</label>
+        <textarea id="notas" rows="3" placeholder="Notas adicionales (opcional)"
+          style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; resize:vertical;"></textarea>
+      </div>
+
+      <div style="display:flex; gap:0.75rem; justify-content:flex-end; margin-top:0.5rem;">
+        <a href="/cobranza" style="padding:0.6rem 1.25rem; border-radius:6px; font-size:0.9rem; font-weight:600; text-decoration:none; color:#444; background:#f0f0f0;">Cancelar</a>
+        <button type="submit" style="padding:0.6rem 1.25rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; background:#1a1a2e; color:white;">Crear documento</button>
+      </div>
+
+    </form>
+  </div>
+
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+let todosClientes = [];
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+// ── Buscador de cliente ───────────────────────────────────────────────────
+async function cargarClientes() {
+  try {
+    const res = await apiFetch('/api/v1/clientes');
+    if (!res) return;
+    todosClientes = (await res.json()).filter(c => c.activo);
+  } catch (e) {}
+}
+
+function inicializarBuscadorCliente() {
+  const input = document.getElementById('buscar-cliente');
+  const lista = document.getElementById('lista-clientes');
+  const hidden = document.getElementById('cliente_id');
+
+  input.addEventListener('input', () => {
+    hidden.value = ''; // invalida selección previa si el usuario sigue escribiendo
+    const q = input.value.toLowerCase().trim();
+    if (!q) { lista.style.display = 'none'; return; }
+
+    const resultados = todosClientes.filter(c =>
+      (c.nombre || '').toLowerCase().includes(q) ||
+      (c.telefono || '').includes(q)
+    ).slice(0, 10);
+
+    if (resultados.length === 0) { lista.style.display = 'none'; return; }
+
+    lista.innerHTML = resultados.map(c => `
+      <div data-id="${c.id}" data-nombre="${(c.nombre||'').replace(/"/g,'&quot;')}"
+        style="padding:0.6rem 0.75rem; cursor:pointer; border-bottom:1px solid #f0f0f0; font-size:0.9rem;">
+        <div style="font-weight:600; color:#1a1a2e;">${c.nombre}</div>
+        <div style="font-size:0.78rem; color:#888;">${c.telefono || ''}</div>
+      </div>`).join('');
+    lista.style.display = 'block';
+
+    lista.querySelectorAll('[data-id]').forEach(el => {
+      el.addEventListener('mousedown', () => {
+        hidden.value = el.dataset.id;
+        input.value = el.dataset.nombre;
+        lista.style.display = 'none';
+      });
+    });
+  });
+
+  input.addEventListener('blur', () => {
+    setTimeout(() => { lista.style.display = 'none'; }, 150);
+  });
+}
+
+// ── Buscador de pedido (mismo patrón que Devoluciones y Envíos) ────────────
+let resultadosPedidos = [];
+let indiceActivoPedido = -1;
+let debouncePedido = null;
+
+const COLORES_ESTADO_PEDIDO = {
+  PENDIENTE:      { bg: '#e9ecef', color: '#495057' },
+  PAGO_PENDIENTE: { bg: '#ffe8cc', color: '#b45309' },
+  PAGADO:         { bg: '#d1e7dd', color: '#0a3622' },
+  PREPARANDO:     { bg: '#cfe2ff', color: '#084298' },
+  EMPACADO:       { bg: '#e2d9f3', color: '#432874' },
+  ENVIADO:        { bg: '#cff4fc', color: '#055160' },
+  ENTREGADO:      { bg: '#c3fae8', color: '#0a3622' },
+  CANCELADO:      { bg: '#f8d7da', color: '#842029' },
+};
+
+function inicializarBuscadorPedido() {
+  const input  = document.getElementById('buscar-pedido');
+  const lista  = document.getElementById('lista-pedidos');
+  const hidden = document.getElementById('pedido_id');
+
+  input.addEventListener('input', () => {
+    hidden.value = ''; // invalida selección previa si el usuario sigue escribiendo
+    const q = input.value.trim();
+    clearTimeout(debouncePedido);
+
+    if (q.length < 2) {
+      lista.style.display = 'none';
+      resultadosPedidos = [];
+      return;
+    }
+
+    debouncePedido = setTimeout(() => buscarPedidos(q), 300);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (lista.style.display === 'none' || resultadosPedidos.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      indiceActivoPedido = Math.min(indiceActivoPedido + 1, resultadosPedidos.length - 1);
+      renderListaPedidos();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      indiceActivoPedido = Math.max(indiceActivoPedido - 1, 0);
+      renderListaPedidos();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (indiceActivoPedido >= 0 && resultadosPedidos[indiceActivoPedido]) {
+        seleccionarPedido(resultadosPedidos[indiceActivoPedido]);
+      }
+    } else if (e.key === 'Escape') {
+      lista.style.display = 'none';
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    setTimeout(() => { lista.style.display = 'none'; }, 150);
+  });
+
+  async function buscarPedidos(q) {
+    try {
+      const res = await apiFetch('/api/pedidos?q=' + encodeURIComponent(q));
+      if (!res) return;
+      const data = await res.json();
+      resultadosPedidos = Array.isArray(data) ? data : [];
+      indiceActivoPedido = resultadosPedidos.length > 0 ? 0 : -1;
+
+      if (resultadosPedidos.length === 0) {
+        lista.style.display = 'none';
+        return;
+      }
+
+      renderListaPedidos();
+      lista.style.display = 'block';
+    } catch (e) {
+      lista.style.display = 'none';
+    }
+  }
+
+  function renderListaPedidos() {
+    lista.innerHTML = resultadosPedidos.map((p, i) => {
+      const activo = i === indiceActivoPedido;
+      const c = COLORES_ESTADO_PEDIDO[p.estado] || { bg: '#eee', color: '#444' };
+      return `
+        <div data-index="${i}"
+          style="padding:0.7rem 0.9rem; cursor:pointer; border-bottom:1px solid #f0f0f0; display:flex; justify-content:space-between; align-items:center; background:${activo ? '#f5f5fa' : 'white'};">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem; color:#1a1a2e;">${p.folio}</div>
+            <div style="font-size:0.8rem; color:#888;">${p.cliente_nombre || '--'}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${c.bg}; color:${c.color};">${p.estado}</span>
+            <div style="font-size:0.8rem; color:#666; margin-top:0.2rem;">$${Number(p.total || 0).toFixed(2)}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    lista.querySelectorAll('[data-index]').forEach(el => {
+      el.addEventListener('mousedown', () => {
+        const i = Number(el.getAttribute('data-index'));
+        seleccionarPedido(resultadosPedidos[i]);
+      });
+    });
+  }
+
+  function seleccionarPedido(pedido) {
+    hidden.value = pedido.id;
+    input.value  = pedido.folio + ' — ' + (pedido.cliente_nombre || '');
+    lista.style.display = 'none';
+    resultadosPedidos = [];
+  }
+}
+
+// ── Envío del formulario ──────────────────────────────────────────────────
+document.getElementById('form-cobranza').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const clienteId = document.getElementById('cliente_id').value;
+  if (!clienteId) {
+    mostrarToast('Selecciona un cliente de la lista', 'error');
+    return;
+  }
+
+  const body = {
+    cliente_id: parseInt(clienteId, 10),
+    concepto: document.getElementById('concepto').value.trim(),
+    monto: parseFloat(document.getElementById('monto').value),
+    fecha_vencimiento: document.getElementById('fecha_vencimiento').value,
+    notas: document.getElementById('notas').value.trim() || null,
+  };
+
+  const pedidoIdRaw = document.getElementById('pedido_id').value;
+  if (pedidoIdRaw) body.pedido_id = parseInt(pedidoIdRaw, 10);
+
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = 'Creando...';
+
+  try {
+    const res = await apiFetch('/api/v1/cobranza', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Documento de cobranza creado');
+      setTimeout(() => { window.location.href = '/cobranza'; }, 800);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo crear el documento'), 'error');
+      btn.disabled = false;
+      btn.textContent = 'Crear documento';
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+    btn.disabled = false;
+    btn.textContent = 'Crear documento';
+  }
+});
+
+// ── Inicio ────────────────────────────────────────────────────────────────
+cargarClientes().then(() => inicializarBuscadorCliente());
+inicializarBuscadorPedido();
+</script>

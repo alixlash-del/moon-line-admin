@@ -1,0 +1,439 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Consignaciones">
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Consignaciones</h2>
+    <a href="/consignaciones/nuevo" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600;">+ Nueva consignación</a>
+  </div>
+
+  <!-- BARRA SUPERIOR -->
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-bottom:1.25rem;">
+    <div style="flex:1; min-width:220px;">
+      <input
+        id="buscador"
+        type="text"
+        placeholder="🔍 Buscar por folio o cliente..."
+        style="width:100%; padding:0.55rem 0.9rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; outline:none;"
+      />
+    </div>
+
+    <select
+      id="filtro-estado"
+      style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; background:white; cursor:pointer;"
+    >
+      <option value="">Estado: Todos</option>
+      <option value="ABIERTA">Abierta</option>
+      <option value="PARCIAL">Parcial</option>
+      <option value="CERRADA">Cerrada</option>
+      <option value="CANCELADA">Cancelada</option>
+    </select>
+  </div>
+
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+
+  <div id="panel-detalle" style="display:none; margin-top:1.5rem;"></div>
+
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const COLORES_ESTADO = {
+  ABIERTA:   { bg: '#cfe2ff', color: '#084298' },
+  PARCIAL:   { bg: '#fff3cd', color: '#856404' },
+  CERRADA:   { bg: '#d1e7dd', color: '#0a3622' },
+  CANCELADA: { bg: '#f8d7da', color: '#842029' },
+};
+
+let todasLasConsignaciones = [];
+let folioAbierto = null;
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+function normalizar(texto) {
+  return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function filtrarPorTexto(items, q) {
+  if (!q.trim()) return items;
+  const nq = normalizar(q);
+  return items.filter(c =>
+    normalizar(c.folio).includes(nq) ||
+    normalizar(c.cliente_nombre).includes(nq)
+  );
+}
+
+// ── Cargar consignaciones ────────────────────────────────────────────────
+async function cargarConsignaciones() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+
+  try {
+    const estadoFiltro = document.getElementById('filtro-estado').value;
+    const url = estadoFiltro
+      ? '/api/v1/consignaciones?estado=' + encodeURIComponent(estadoFiltro)
+      : '/api/v1/consignaciones';
+    const res = await apiFetch(url);
+    if (!res) return;
+
+    todasLasConsignaciones = await res.json();
+
+    if (!Array.isArray(todasLasConsignaciones) || todasLasConsignaciones.length === 0) {
+      estadoEl.textContent = 'No hay consignaciones registradas.';
+      return;
+    }
+
+    estadoEl.style.display  = 'none';
+    contenido.style.display = 'block';
+    renderTabla(todasLasConsignaciones);
+
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar consignaciones.';
+  }
+}
+
+// ── Render de la tabla ────────────────────────────────────────────────────
+function renderTabla(items) {
+  const contenido = document.getElementById('contenido');
+
+  if (items.length === 0) {
+    contenido.innerHTML = '<div style="text-align:center; padding:2rem; color:#888; font-size:0.9rem;">Sin resultados para ese criterio.</div>';
+    return;
+  }
+
+  contenido.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:820px;">
+        <thead>
+          <tr>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Folio</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Vendedor</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Consignado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Liquidado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Vencimiento</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(c => {
+            const est = COLORES_ESTADO[c.estado] || { bg: '#e9ecef', color: '#495057' };
+            const puedeAccionar = c.estado === 'ABIERTA' || c.estado === 'PARCIAL';
+            return `
+              <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${c.folio}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">${c.cliente_nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${c.vendedor_nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:600;">$${Number(c.total_consignado || 0).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; color:#0a3622;">$${Number(c.total_liquidado || 0).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#888;">${c.fecha_vencimiento || '--'}</td>
+                <td style="padding:0.75rem 1rem;">
+                  <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">
+                    ${c.estado}
+                  </span>
+                </td>
+                <td style="padding:0.75rem 1rem;">
+                  <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+                    <button
+                      onclick="toggleDetalle('${c.folio}')"
+                      style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                      Ver
+                    </button>
+                    <div style="position:relative; display:inline-block;">
+                      <button
+                        onclick="toggleMenu('menu-${c.folio}')"
+                        style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#1a1a2e; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                        Más…
+                      </button>
+                      <div
+                        id="menu-${c.folio}"
+                        style="display:none; position:absolute; right:0; top:110%; background:white; border:1px solid #ddd; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.12); z-index:100; min-width:170px; overflow:hidden;">
+                        <button
+                          onclick="cancelarConsignacion('${c.folio}'); toggleMenu('menu-${c.folio}')"
+                          ${!puedeAccionar ? 'disabled' : ''}
+                          style="display:block; width:100%; padding:0.65rem 1rem; text-align:left; background:none; border:none; font-size:0.85rem; font-weight:600; color:${!puedeAccionar ? '#aaa' : '#842029'}; cursor:${!puedeAccionar ? 'not-allowed' : 'pointer'};">
+                          ✕ Cancelar consignación
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ── Menú "Más…" ───────────────────────────────────────────────────────────
+window.toggleMenu = function(id) {
+  document.querySelectorAll('[id^="menu-"]').forEach(el => {
+    if (el.id !== id) el.style.display = 'none';
+  });
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+};
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('[id^="menu-"]') && !e.target.matches('button[onclick^="toggleMenu"]')) {
+    document.querySelectorAll('[id^="menu-"]').forEach(el => {
+      el.style.display = 'none';
+    });
+  }
+});
+
+// ── Detalle expandible: items + movimientos + acciones por producto ──────
+window.toggleDetalle = async function(folio) {
+  const panel = document.getElementById('panel-detalle');
+
+  if (folioAbierto === folio) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    folioAbierto = null;
+    return;
+  }
+
+  panel.style.display = 'block';
+  panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; text-align:center; color:#999;">Cargando detalle...</div>';
+  folioAbierto = folio;
+
+  await renderDetalle(folio);
+};
+
+async function renderDetalle(folio) {
+  const panel = document.getElementById('panel-detalle');
+
+  try {
+    const res = await apiFetch('/api/v1/consignaciones/' + folio);
+    if (!res) return;
+    const c = await res.json();
+
+    if (c.error) {
+      panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; color:#842029;">' + c.error + '</div>';
+      return;
+    }
+
+    const est = COLORES_ESTADO[c.estado] || { bg: '#e9ecef', color: '#495057' };
+    const puedeAccionar = c.estado === 'ABIERTA' || c.estado === 'PARCIAL';
+
+    panel.innerHTML = `
+      <div style="background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h3 style="font-size:1rem; font-weight:700; color:#1a1a2e; margin:0;">
+            ${c.folio} — ${c.cliente_nombre}
+            <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.7rem; font-weight:700; margin-left:0.5rem;">${c.estado}</span>
+          </h3>
+          <button onclick="toggleDetalle('${folio}')" style="background:none; border:none; font-size:1.1rem; cursor:pointer; color:#999;">✕</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#1a1a2e;">$${Number(c.total_consignado || 0).toFixed(2)}</div>
+            <div style="font-size:0.72rem; color:#888;">Consignado</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#0a3622;">$${Number(c.total_liquidado || 0).toFixed(2)}</div>
+            <div style="font-size:0.72rem; color:#888;">Liquidado</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#842029;">$${Number(c.total_devuelto || 0).toFixed(2)}</div>
+            <div style="font-size:0.72rem; color:#888;">Devuelto</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#1a1a2e;">${c.fecha_vencimiento || '--'}</div>
+            <div style="font-size:0.72rem; color:#888;">Vencimiento</div>
+          </div>
+        </div>
+
+        <div style="font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin:1rem 0 0.5rem; padding-bottom:0.5rem; border-bottom:1px solid #eee;">
+          Productos consignados
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:1.5rem;">
+          <thead><tr>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Producto</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Consignado</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Liquidado</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Devuelto</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Pendiente</th>
+            <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Precio</th>
+            ${puedeAccionar ? '<th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Acciones</th>' : ''}
+          </tr></thead>
+          <tbody>
+            ${(c.items || []).map(item => `
+              <tr style="border-bottom:1px solid #f0f0f0;">
+                <td style="padding:0.5rem 0.75rem; font-weight:600;">${item.producto_nombre || '--'} <span style="color:#999; font-size:0.75rem;">(${item.codigo || ''})</span></td>
+                <td style="padding:0.5rem 0.75rem; text-align:right;">${item.cantidad_consignada}</td>
+                <td style="padding:0.5rem 0.75rem; text-align:right; color:#0a3622;">${item.cantidad_liquidada}</td>
+                <td style="padding:0.5rem 0.75rem; text-align:right; color:#842029;">${item.cantidad_devuelta}</td>
+                <td style="padding:0.5rem 0.75rem; text-align:right; font-weight:700;">${item.cantidad_pendiente}</td>
+                <td style="padding:0.5rem 0.75rem; text-align:right;">$${Number(item.precio_unitario || 0).toFixed(2)}</td>
+                ${puedeAccionar ? `
+                  <td style="padding:0.5rem 0.75rem;">
+                    ${item.cantidad_pendiente > 0 ? `
+                      <div style="display:flex; gap:0.3rem;">
+                        <button onclick="liquidarItem('${folio}', ${item.producto_id}, ${item.cantidad_pendiente})"
+                          style="padding:0.25rem 0.5rem; background:#0a3622; color:white; border:none; border-radius:4px; font-size:0.72rem; font-weight:600; cursor:pointer;">
+                          Liquidar
+                        </button>
+                        <button onclick="devolverItem('${folio}', ${item.producto_id}, ${item.cantidad_pendiente})"
+                          style="padding:0.25rem 0.5rem; background:#842029; color:white; border:none; border-radius:4px; font-size:0.72rem; font-weight:600; cursor:pointer;">
+                          Devolver
+                        </button>
+                      </div>
+                    ` : '<span style="color:#aaa; font-size:0.75rem;">Completo</span>'}
+                  </td>
+                ` : ''}
+              </tr>`).join('')}
+          </tbody>
+        </table>
+
+        ${c.notas ? `<p style="font-size:0.85rem; color:#666; margin-bottom:1rem;">Notas: ${c.notas}</p>` : ''}
+
+        <div style="font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin:1rem 0 0.5rem; padding-bottom:0.5rem; border-bottom:1px solid #eee;">
+          Historial de movimientos
+        </div>
+        ${(!c.movimientos || c.movimientos.length === 0)
+          ? '<p style="color:#999; font-size:0.85rem;">Sin movimientos registrados.</p>'
+          : `<table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+              <thead><tr>
+                <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Fecha</th>
+                <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Tipo</th>
+                <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Producto</th>
+                <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Cantidad</th>
+              </tr></thead>
+              <tbody>
+                ${c.movimientos.map(m => `
+                  <tr style="border-bottom:1px solid #f0f0f0;">
+                    <td style="padding:0.5rem 0.75rem;">${(m.created_at || '').slice(0,10)}</td>
+                    <td style="padding:0.5rem 0.75rem;">${m.tipo}</td>
+                    <td style="padding:0.5rem 0.75rem;">${m.producto_nombre || '--'}</td>
+                    <td style="padding:0.5rem 0.75rem; text-align:right;">${m.cantidad}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>`}
+      </div>
+    `;
+
+  } catch (e) {
+    panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; color:#842029;">Error al cargar el detalle.</div>';
+  }
+}
+
+// ── Liquidar / Devolver por producto (cantidad vía prompt) ────────────────
+window.liquidarItem = async function(folio, productoId, pendiente) {
+  const cantidad = prompt('Cantidad a liquidar (pendiente: ' + pendiente + '):');
+  if (!cantidad) return;
+  const n = parseInt(cantidad, 10);
+  if (isNaN(n) || n <= 0 || n > pendiente) { mostrarToast('Cantidad inválida', 'error'); return; }
+
+  try {
+    const res = await apiFetch('/api/v1/consignaciones/' + folio + '/liquidar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [{ producto_id: productoId, cantidad: n }] }),
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Liquidación registrada — pedido ' + (data.folio_pedido || '') + ' generado');
+      await cargarConsignaciones();
+      await renderDetalle(folio);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo liquidar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+window.devolverItem = async function(folio, productoId, pendiente) {
+  const cantidad = prompt('Cantidad a devolver (pendiente: ' + pendiente + '):');
+  if (!cantidad) return;
+  const n = parseInt(cantidad, 10);
+  if (isNaN(n) || n <= 0 || n > pendiente) { mostrarToast('Cantidad inválida', 'error'); return; }
+
+  try {
+    const res = await apiFetch('/api/v1/consignaciones/' + folio + '/devolver', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [{ producto_id: productoId, cantidad: n }] }),
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Devolución registrada');
+      await cargarConsignaciones();
+      await renderDetalle(folio);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo devolver'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+// ── Cancelar consignación ──────────────────────────────────────────────────
+window.cancelarConsignacion = async function(folio) {
+  if (!confirm('¿Seguro que deseas cancelar la consignación ' + folio + '? Esto repondrá el inventario pendiente.')) return;
+
+  try {
+    const res = await apiFetch('/api/v1/consignaciones/' + folio + '/cancelar', { method: 'PATCH' });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Consignación cancelada');
+      cargarConsignaciones();
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo cancelar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+// ── Filtros ───────────────────────────────────────────────────────────────
+document.getElementById('filtro-estado').addEventListener('change', cargarConsignaciones);
+
+let debounceTimer = null;
+const buscador = document.getElementById('buscador');
+buscador.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    renderTabla(filtrarPorTexto(todasLasConsignaciones, buscador.value));
+  }, 300);
+});
+
+// ── Carga inicial ─────────────────────────────────────────────────────────
+cargarConsignaciones();
+</script>

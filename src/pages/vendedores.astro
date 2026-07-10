@@ -1,0 +1,264 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Vendedores">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Vendedores</h2>
+    <a href="/vendedores/nuevo" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600;">+ Nuevo vendedor</a>
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-bottom:1.25rem;">
+    <div style="flex:1; min-width:220px;">
+      <input
+        id="buscador"
+        type="text"
+        placeholder="🔍 Buscar por código, nombre, teléfono o zona..."
+        style="width:100%; padding:0.55rem 0.9rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; outline:none;"
+      />
+    </div>
+
+    <select
+      id="filtro-estado"
+      style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; background:white; cursor:pointer;"
+    >
+      <option value="">Estado: Todos</option>
+      <option value="activos">Activos</option>
+      <option value="inactivos">Inactivos</option>
+    </select>
+  </div>
+
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+let todosLosVendedores = [];
+
+let toastTimer = null;
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+function normalizar(texto) {
+  return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+async function cargarVendedores() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+
+  try {
+    const res = await apiFetch('/api/v1/vendedores');
+    if (!res) return;
+
+    todosLosVendedores = await res.json();
+
+    if (!Array.isArray(todosLosVendedores)) {
+      estadoEl.textContent = 'Error al cargar vendedores.';
+      return;
+    }
+
+    aplicarFiltrosYRenderizar();
+
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar vendedores.';
+  }
+}
+
+function aplicarFiltrosYRenderizar() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+  const textoBusqueda = document.getElementById('buscador').value;
+  const filtroEstado   = document.getElementById('filtro-estado').value;
+
+  let docs = todosLosVendedores;
+
+  if (filtroEstado === 'activos')   docs = docs.filter(v => v.activo === 1);
+  if (filtroEstado === 'inactivos') docs = docs.filter(v => v.activo === 0);
+
+  if (textoBusqueda.trim()) {
+    const q = normalizar(textoBusqueda);
+    docs = docs.filter(v =>
+      normalizar(v.codigo).includes(q) ||
+      normalizar(v.nombre).includes(q) ||
+      normalizar(v.telefono).includes(q) ||
+      normalizar(v.zona).includes(q)
+    );
+  }
+
+  if (docs.length === 0) {
+    estadoEl.style.display  = 'block';
+    contenido.style.display = 'none';
+    estadoEl.textContent = 'No hay vendedores que coincidan con este criterio.';
+    return;
+  }
+
+  estadoEl.style.display  = 'none';
+  contenido.style.display = 'block';
+  renderTabla(docs);
+}
+
+function renderTabla(docs) {
+  const contenido = document.getElementById('contenido');
+
+  contenido.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:800px;">
+        <thead>
+          <tr>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Código</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nombre</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Teléfono</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Zona</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Comisión</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Fecha de ingreso</th>
+            <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${docs.map(v => {
+            const inactivo = v.activo === 0;
+            return `
+              <tr style="border-bottom:1px solid #eee; ${inactivo ? 'opacity:0.6;' : ''}">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${v.codigo || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem;">${v.nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${v.telefono || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${v.zona || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:600;">${Number(v.comision_default || 0)}%</td>
+                <td style="padding:0.75rem 1rem;">
+                  ${inactivo
+                    ? `<span style="background:#f8d7da; color:#842029; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">Inactivo</span>`
+                    : `<span style="background:#d1e7dd; color:#0a3622; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">Activo</span>`
+                  }
+                </td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#888;">${v.fecha_ingreso || '--'}</td>
+                <td style="padding:0.75rem 1rem;">
+                  <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+                    <a href="/vendedores/${v.id}"
+                      style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border-radius:5px; font-size:0.78rem; font-weight:600; text-decoration:none;">
+                      Abrir expediente
+                    </a>
+                    <button
+                      onclick="editarVendedor(${v.id})"
+                      style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#1a1a2e; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                      Editar
+                    </button>
+                    ${inactivo
+                      ? `<button onclick="reactivarVendedor(${v.id})" style="padding:0.3rem 0.65rem; background:#0a3622; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">Reactivar</button>`
+                      : `<button onclick="desactivarVendedor(${v.id})" style="padding:0.3rem 0.65rem; background:#f8d7da; color:#842029; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">Desactivar</button>`
+                    }
+                  </div>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+window.editarVendedor = function(id) {
+  const v = todosLosVendedores.find(x => x.id === id);
+  if (!v) return;
+
+  const nuevoNombre = prompt('Nombre:', v.nombre || '');
+  if (nuevoNombre === null) return;
+  const nuevoTelefono = prompt('Teléfono:', v.telefono || '');
+  const nuevoCorreo = prompt('Correo:', v.correo || '');
+  const nuevaZona = prompt('Zona:', v.zona || '');
+  const nuevaComision = prompt('Comisión por defecto (%):', v.comision_default ?? 0);
+  const nuevasNotas = prompt('Notas:', v.notas || '');
+
+  actualizarVendedor(id, {
+    nombre: nuevoNombre,
+    telefono: nuevoTelefono,
+    correo: nuevoCorreo,
+    zona: nuevaZona,
+    comision_default: nuevaComision !== null ? Number(nuevaComision) : undefined,
+    notas: nuevasNotas,
+  });
+};
+
+async function actualizarVendedor(id, body) {
+  try {
+    const res = await apiFetch('/api/v1/vendedores/' + id, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Vendedor actualizado');
+      cargarVendedores();
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo actualizar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+}
+
+window.desactivarVendedor = async function(id) {
+  if (!confirm('¿Seguro que deseas desactivar este vendedor?')) return;
+
+  try {
+    const res = await apiFetch('/api/v1/vendedores/' + id + '/desactivar', { method: 'PATCH' });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Vendedor desactivado');
+      cargarVendedores();
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo desactivar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+window.reactivarVendedor = async function(id) {
+  try {
+    const res = await apiFetch('/api/v1/vendedores/' + id + '/reactivar', { method: 'PATCH' });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Vendedor reactivado');
+      cargarVendedores();
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo reactivar'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+document.getElementById('buscador').addEventListener('input', aplicarFiltrosYRenderizar);
+document.getElementById('filtro-estado').addEventListener('change', aplicarFiltrosYRenderizar);
+
+cargarVendedores();
+</script>

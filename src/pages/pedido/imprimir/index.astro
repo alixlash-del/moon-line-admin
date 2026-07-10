@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nota de Venta</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      font-size: 12px;
+      color: #111;
+      background: #d0d0d0;
+      min-height: 100vh;
+      padding: 1.5rem 0 3rem;
+    }
+
+    .btn-imprimir {
+      display: block;
+      margin: 0 auto 1rem;
+      width: 21.59cm;
+      background: #1a1a2e;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 0.65rem 1.5rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      letter-spacing: 0.3px;
+    }
+
+    #cargando {
+      text-align: center;
+      padding: 4rem;
+      color: #888;
+      font-size: 15px;
+      background: white;
+      width: 21.59cm;
+      margin: 0 auto;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+    }
+
+    #contenido { visibility: hidden; position: absolute; }
+
+    .hoja {
+      width: 21.59cm;
+      min-height: 27.94cm;
+      background: white;
+      margin: 0 auto;
+      padding: 0.7cm 1.1cm 0.7cm 1.1cm;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+      border: 1px solid #ccc;
+      position: relative;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #1a1a2e;
+      margin-bottom: 6px;
+    }
+
+    .header-logo img { height: 44px; width: auto; }
+
+    .header-logo-fallback {
+      display: none;
+      font-size: 16px;
+      font-weight: 900;
+      color: #1a1a2e;
+      letter-spacing: 1px;
+    }
+
+    .header-center { text-align: center; flex: 1; }
+
+    .header-titulo {
+      font-size: 19px;
+      font-weight: 900;
+      color: #1a1a2e;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    .header-sitio {
+      font-size: 8.5px;
+      color: #aaa;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .header-right { text-align: right; min-width: 110px; }
+    .header-folio { font-size: 15px; font-weight: 900; color: #1a1a2e; }
+    .header-meta { font-size: 9px; color: #777; margin-top: 2px; line-height: 1.6; }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 5px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .info-cliente { flex: 1; }
+
+    .campo-label {
+      font-size: 7px;
+      font-weight: 700;
+      color: #bbb;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 2px;
+    }
+
+    .cliente-nombre {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #1a1a2e;
+      line-height: 1.25;
+      margin-bottom: 1px;
+    }
+
+    .cliente-contacto {
+      font-size: 10px;
+      color: #555;
+      line-height: 1.45;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 12px;
+    }
+
+    .cliente-contacto .full { grid-column: 1 / -1; }
+
+    .info-pago { text-align: right; min-width: 130px; }
+    .pago-valor { font-size: 11.5px; font-weight: 700; color: #1a1a2e; line-height: 1.35; }
+    .pago-item { margin-bottom: 4px; }
+
+    /* ── TABLA ─────────────────────────────────────────── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 2px;
+      table-layout: fixed;
+    }
+
+    thead { display: table-header-group; }
+    thead tr { background: #1a1a2e !important; }
+
+    thead th {
+      padding: 3.5px 6px;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      background: #1a1a2e !important;
+      color: white !important;
+    }
+
+    tbody tr { border-bottom: 1px solid #e8e8e8; page-break-inside: avoid; }
+    tbody tr:nth-child(even) { background: #f8f8f8 !important; }
+
+    tbody td {
+      padding: 2px 6px;
+      font-size: 11px;
+      vertical-align: middle;
+      line-height: 1.15;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Estilos específicos por columna */
+    .col-cod  { font-weight: 900; }
+    .col-cant { text-align: center; font-weight: 900; font-size: 12px; }
+    .col-prec { text-align: right; color: #333; }
+    .col-sub  { text-align: right; font-weight: 700; }
+
+    /* ── SECCIÓN INFERIOR ─────────────────────────────── */
+    .bottom-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-top: 6px;
+      gap: 16px;
+    }
+
+    .bottom-left { flex: 1; }
+
+    .resumen-chips { display: flex; gap: 6px; margin-bottom: 4px; }
+
+    .chip {
+      background: #f0f0f0;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 9.5px;
+      color: #555;
+    }
+
+    .chip strong { font-size: 11px; color: #1a1a2e; font-weight: 800; }
+
+    .obs-section {
+      background: #f8f8f8;
+      border-left: 3px solid #1a1a2e;
+      border-radius: 0 4px 4px 0;
+      padding: 3px 8px;
+      margin-top: 4px;
+    }
+
+    .obs-label {
+      font-size: 7px;
+      font-weight: 700;
+      color: #bbb;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 1px;
+    }
+
+    .obs-item { font-size: 9.5px; color: #333; line-height: 1.45; }
+    .obs-item::before { content: '• '; color: #1a1a2e; font-weight: 700; }
+
+    .totales-box {
+      min-width: 185px;
+      border: 1px solid #e0e0e0;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 10px;
+      font-size: 10.5px;
+      color: #555;
+      border-bottom: 1px solid #eee;
+      background: white;
+    }
+
+    .total-final {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      font-size: 14px;
+      font-weight: 900;
+      color: white;
+      background: #1a1a2e;
+    }
+
+    .pie {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 7.5px;
+      color: #bbb;
+      margin-top: 8px;
+      padding-top: 4px;
+      border-top: 1px solid #eee;
+    }
+
+    @media print {
+      @page { size: letter portrait; margin: 0.5cm 0.8cm 0.5cm 0.8cm; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body { background: white !important; padding: 0 !important; }
+      .btn-imprimir { display: none !important; }
+      #cargando     { display: none !important; }
+      #contenido    { visibility: visible !important; position: static !important; }
+      .hoja         { width: 100% !important; min-height: unset !important; box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+      table         { page-break-inside: auto; }
+      tbody tr      { page-break-inside: avoid; page-break-after: auto; }
+      thead         { display: table-header-group; }
+    }
+  </style>
+</head>
+<body>
+
+  <button class="btn-imprimir" onclick="setTimeout(() => window.print(), 150)">🖨️ Imprimir Nota de Venta</button>
+
+  <div id="cargando">Cargando nota de venta...</div>
+
+  <div id="contenido">
+    <div class="hoja">
+
+      <!-- ENCABEZADO -->
+      <div class="header">
+        <div class="header-logo">
+          <img src="/logo/logo-erp.png" alt="Moon Line" id="logo-img"
+            onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='block'" />
+          <div id="logo-fallback" class="header-logo-fallback">MOON LINE</div>
+        </div>
+        <div class="header-center">
+          <div class="header-titulo">Nota de Venta</div>
+          <div class="header-sitio" id="h-sitio">moonline.com.mx</div>
+        </div>
+        <div class="header-right">
+          <div class="header-folio" id="d-folio"></div>
+          <div class="header-meta" id="d-meta"></div>
+        </div>
+      </div>
+
+      <!-- CLIENTE + PAGO -->
+      <div class="info-row">
+        <div class="info-cliente">
+          <div class="campo-label">Cliente / Destinatario</div>
+          <div class="cliente-nombre" id="d-cliente"></div>
+          <div class="cliente-contacto" id="d-contacto"></div>
+        </div>
+        <div class="info-pago">
+          <div class="pago-item">
+            <div class="campo-label">Método de pago</div>
+            <div class="pago-valor" id="d-metodo"></div>
+          </div>
+          <div class="pago-item">
+            <div class="campo-label">Estado</div>
+            <div class="pago-valor" id="d-estado"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLA -->
+      <table>
+        <colgroup>
+          <col style="width:25%;" />
+          <col style="width:10%;" />
+          <col style="width:30%;" />
+          <col style="width:35%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:left;">Código</th>
+            <th style="text-align:center;">Cant.</th>
+            <th style="text-align:right;">Precio unit.</th>
+            <th style="text-align:right;">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-items"></tbody>
+      </table>
+
+      <!-- INFERIOR -->
+      <div class="bottom-section">
+        <div class="bottom-left">
+          <div class="resumen-chips">
+            <div class="chip">Modelos: <strong id="r-modelos">0</strong></div>
+            <div class="chip">Piezas: <strong id="r-piezas">0</strong></div>
+          </div>
+          <div id="obs-section" style="display:none;" class="obs-section">
+            <div class="obs-label">Observaciones</div>
+            <div id="obs-contenido"></div>
+          </div>
+        </div>
+
+        <div class="totales-box">
+          <div id="row-subtotal" style="display:none;" class="total-row">
+            <span>Subtotal</span><span id="v-subtotal"></span>
+          </div>
+          <div id="row-descuento" style="display:none;" class="total-row">
+            <span>Descuento</span><span id="v-descuento"></span>
+          </div>
+          <div class="total-row">
+            <span>Envío</span><span>GRATIS</span>
+          </div>
+          <div class="total-final">
+            <span>TOTAL</span><span id="v-total"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PIE -->
+      <div class="pie">
+        <span id="pie-izq"></span>
+        <span id="pie-der">moonline.com.mx</span>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const WORKER = 'https://moon-line-payments-worker.alixlash.workers.dev';
+
+    const ORIGEN_LABEL = {
+      TIENDA:   '🛒 Tienda',
+      WHATSAPP: '💬 WhatsApp',
+      ERP:      '🖥️ ERP',
+    };
+
+    const ESTADO_LABEL = {
+      PENDIENTE:      'Pendiente',
+      PAGO_PENDIENTE: 'Pago pendiente',
+      PAGADO:         'Pagado',
+      PREPARANDO:     'Preparando',
+      EMPACADO:       'Empacado',
+      ENVIADO:        'Enviado',
+      ENTREGADO:      'Entregado',
+      CANCELADO:      'Cancelado',
+    };
+
+    const folio = new URLSearchParams(window.location.search).get('folio');
+
+    async function cargar() {
+      if (!folio) {
+        document.getElementById('cargando').textContent = 'Folio no especificado.';
+        return;
+      }
+      try {
+        const token = localStorage.getItem('ml_token');
+        if (!token) { window.location.href = '/login'; return; }
+
+        const [resPedido, resConfig] = await Promise.all([
+          fetch(WORKER + '/api/v1/pedidos/' + folio, { headers: { Authorization: 'Bearer ' + token } }),
+          fetch(WORKER + '/api/v1/configuracion/negocio', { headers: { Authorization: 'Bearer ' + token } })
+        ]);
+
+        if (!resPedido.ok) {
+          document.getElementById('cargando').textContent = 'Pedido no encontrado: ' + folio;
+          return;
+        }
+
+        const pedido   = await resPedido.json();
+        const cfgLista = resConfig.ok ? await resConfig.json() : [];
+        const cfg      = {};
+        cfgLista.forEach(p => { cfg[p.clave] = p.valor; });
+
+        const sitio = cfg['negocio_sitio_web'] || 'moonline.com.mx';
+        document.title = 'Nota de Venta — ' + pedido.folio;
+        document.getElementById('h-sitio').textContent = sitio;
+
+        document.getElementById('d-folio').textContent = pedido.folio;
+        const fecha  = (pedido.fecha || '').slice(0, 10);
+        const origen = ORIGEN_LABEL[pedido.origen] || pedido.origen || '';
+        document.getElementById('d-meta').innerHTML =
+          (fecha  ? '<div>' + fecha  + '</div>' : '') +
+          (origen ? '<div>' + origen + '</div>' : '');
+
+        const nombreBase  = pedido.envio_nombre || pedido.cliente_nombre || '--';
+        const empresa     = pedido.envio_empresa || '';
+        const nombreFinal = empresa ? nombreBase + ' · ' + empresa : nombreBase;
+        document.getElementById('d-cliente').textContent = nombreFinal;
+
+        const contacto = document.getElementById('d-contacto');
+        const partes   = [];
+
+        const tel  = pedido.envio_telefono ? 'Tel: ' + pedido.envio_telefono : null;
+        const mail = pedido.envio_correo   || null;
+
+        if (tel || mail) {
+          partes.push('<div>' + (tel  || '') + '</div>');
+          partes.push('<div>' + (mail || '') + '</div>');
+        }
+
+        const lineaDireccion = [
+          pedido.envio_direccion,
+          pedido.envio_numero_interior ? 'Int. ' + pedido.envio_numero_interior : null,
+        ].filter(Boolean).join(' ');
+        const lineaColonia = pedido.envio_colonia ? 'Col. ' + pedido.envio_colonia : null;
+        const dirCompleta  = [lineaDireccion, lineaColonia].filter(Boolean).join(', ');
+        if (dirCompleta) partes.push('<div class="full">' + dirCompleta + '</div>');
+
+        const ciudadEstado = [pedido.envio_ciudad, pedido.envio_estado].filter(Boolean).join(', ');
+        const cp           = pedido.envio_cp ? 'C.P. ' + pedido.envio_cp : null;
+        const lineaCiudad  = [ciudadEstado, cp].filter(Boolean).join('  ');
+        const lineaRef     = pedido.envio_referencia ? 'Ref: ' + pedido.envio_referencia : null;
+
+        if (lineaCiudad || lineaRef) {
+          partes.push('<div>' + (lineaCiudad || '') + '</div>');
+          partes.push('<div>' + (lineaRef    || '') + '</div>');
+        }
+
+        contacto.innerHTML = partes.join('');
+
+        document.getElementById('d-metodo').textContent = pedido.metodo_pago || 'Por definir';
+        document.getElementById('d-estado').textContent = ESTADO_LABEL[pedido.estado] || pedido.estado || '--';
+
+        const tbody = document.getElementById('tabla-items');
+        let totalPiezas = 0;
+        (pedido.items || []).forEach(i => {
+          totalPiezas += Number(i.cantidad || 0);
+          const tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="col-cod">'   + (i.codigo || '--') + '</td>' +
+            '<td class="col-cant">'  + i.cantidad + '</td>' +
+            '<td class="col-prec">$' + Number(i.precio_unitario || i.precio || 0).toFixed(2) + '</td>' +
+            '<td class="col-sub">$'  + Number(i.subtotal || 0).toFixed(2) + '</td>';
+          tbody.appendChild(tr);
+        });
+
+        document.getElementById('r-modelos').textContent = (pedido.items || []).length;
+        document.getElementById('r-piezas').textContent  = totalPiezas;
+
+        const descuento = Number(pedido.descuento || 0);
+        const subtotal  = Number(pedido.subtotal  || 0);
+        const total     = Number(pedido.total     || 0);
+
+        if (descuento > 0) {
+          document.getElementById('row-subtotal').style.display  = 'flex';
+          document.getElementById('row-descuento').style.display = 'flex';
+          document.getElementById('v-subtotal').textContent  = '$' + subtotal.toFixed(2);
+          document.getElementById('v-descuento').textContent = '-$' + descuento.toFixed(2);
+        }
+
+        document.getElementById('v-total').textContent = '$' + total.toFixed(2) + ' MXN';
+
+        const obsItems = [];
+        if (pedido.notas) obsItems.push(pedido.notas);
+
+        if (obsItems.length > 0) {
+          document.getElementById('obs-section').style.display = 'block';
+          document.getElementById('obs-contenido').innerHTML = obsItems
+            .map(o => '<div class="obs-item">' + o + '</div>')
+            .join('');
+        }
+
+        const usuario = JSON.parse(localStorage.getItem('ml_usuario') || '{}');
+        const ahora   = new Date().toLocaleString('es-MX');
+        document.getElementById('pie-izq').textContent = ahora + (usuario.nombre ? ' · ' + usuario.nombre : '');
+
+        document.getElementById('cargando').style.display     = 'none';
+        document.getElementById('contenido').style.visibility = 'visible';
+        document.getElementById('contenido').style.position   = 'static';
+
+      } catch(e) {
+        document.getElementById('cargando').textContent = 'Error al cargar la nota de venta.';
+      }
+    }
+
+    cargar();
+  </script>
+
+</body>
+</html>

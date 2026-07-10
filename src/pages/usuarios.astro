@@ -1,0 +1,295 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Usuarios">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Usuarios</h2>
+    <button onclick="abrirNuevo()"
+      style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; border:none; font-size:0.85rem; font-weight:600; cursor:pointer;">
+      + Nuevo usuario
+    </button>
+  </div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+
+  <!-- MODAL -->
+  <div id="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:white; border-radius:10px; width:100%; max-width:460px; margin:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); overflow:hidden;">
+
+      <div style="background:#1a1a2e; color:white; padding:1.25rem 1.5rem; display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="modal-titulo" style="font-size:1rem; font-weight:700; margin:0;"></h3>
+        <button onclick="cerrarModal()" style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer; opacity:0.7; line-height:1;">×</button>
+      </div>
+
+      <div style="padding:1.5rem;">
+        <div id="modal-msg" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+        <input type="hidden" id="modal-id" />
+
+        <div style="display:grid; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+            <input id="modal-nombre" type="text" placeholder="Nombre completo"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; color:#222;" />
+          </div>
+
+          <div id="campo-email">
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Email *</label>
+            <input id="modal-email" type="email" placeholder="correo@ejemplo.com"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; color:#222;" />
+          </div>
+
+          <div id="campo-password">
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Contraseña * <span style="color:#888; font-weight:400;">(mín. 8 caracteres)</span></label>
+            <input id="modal-password" type="password" placeholder="Contraseña segura"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; color:#222;" />
+          </div>
+
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Rol *</label>
+            <select id="modal-rol"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; color:#222; background:white;">
+              <option value="">Selecciona un rol...</option>
+            </select>
+          </div>
+
+          <div id="campo-activo" style="display:none;">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.9rem; font-weight:600; cursor:pointer; color:#444;">
+              <input id="modal-activo" type="checkbox" style="width:16px; height:16px;" />
+              Usuario activo
+            </label>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.75rem; margin-top:1.5rem;">
+          <button id="modal-guardar" onclick="guardarUsuario()"
+            style="flex:2; background:#1a1a2e; color:white; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            Guardar
+          </button>
+          <button onclick="cerrarModal()"
+            style="flex:1; background:#f5f5f5; color:#444; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+let usuarios   = [];
+let roles      = [];
+let modoEditar = false;
+
+const COLORES_ROL = {
+  ADMIN:        { bg: '#f8d7da', color: '#842029' },
+  VENTAS:       { bg: '#cfe2ff', color: '#084298' },
+  ALMACEN:      { bg: '#d1e7dd', color: '#0a3622' },
+  CONTABILIDAD: { bg: '#ffe8cc', color: '#b45309' },
+};
+
+const ICONOS_ROL = {
+  ADMIN:        '👑',
+  VENTAS:       '💼',
+  ALMACEN:      '📦',
+  CONTABILIDAD: '💰',
+};
+
+async function cargarDatos() {
+  const estado    = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+
+  try {
+    const [resUsuarios, resRoles] = await Promise.all([
+      apiFetch('/api/v1/usuarios'),
+      apiFetch('/api/v1/usuarios/roles')
+    ]);
+    if (!resUsuarios || !resRoles) return;
+
+    usuarios = await resUsuarios.json();
+    roles    = await resRoles.json();
+
+    // Poblar selector de roles
+    const selRol = document.getElementById('modal-rol');
+    selRol.innerHTML = '<option value="">Selecciona un rol...</option>' +
+      roles.map(r => {
+        const icono = ICONOS_ROL[r.nombre] || '';
+        return `<option value="${r.id}">${icono} ${r.nombre}</option>`;
+      }).join('');
+
+    if (!Array.isArray(usuarios) || usuarios.length === 0) {
+      estado.textContent = 'No hay usuarios registrados.';
+      return;
+    }
+
+    renderTabla();
+    estado.style.display    = 'none';
+    contenido.style.display = 'block';
+
+  } catch (e) {
+    estado.textContent = 'Error al cargar usuarios.';
+  }
+}
+
+function renderTabla() {
+  const contenido = document.getElementById('contenido');
+  contenido.innerHTML = `
+    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <thead><tr>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nombre</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Email</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Rol</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Último acceso</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+      </tr></thead>
+      <tbody>
+        ${usuarios.map(u => {
+          const c      = COLORES_ROL[u.rol_nombre] || { bg: '#eee', color: '#444' };
+          const icono  = ICONOS_ROL[u.rol_nombre]  || '';
+          const acceso = u.ultimo_login
+            ? new Date(u.ultimo_login).toLocaleDateString('es-MX', {
+                day:'2-digit', month:'2-digit', year:'2-digit',
+                hour:'2-digit', minute:'2-digit'
+              })
+            : 'Nunca';
+          return `<tr style="border-bottom:1px solid #eee; ${!u.activo ? 'opacity:0.55;' : ''}">
+            <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:600; color:#1a1a2e;">${u.nombre}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#555;">${u.email}</td>
+            <td style="padding:0.75rem 1rem;">
+              <span style="display:inline-block; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${c.bg}; color:${c.color};">
+                ${icono} ${u.rol_nombre}
+              </span>
+            </td>
+            <td style="padding:0.75rem 1rem;">
+              <span style="display:inline-block; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${u.activo ? '#d1e7dd' : '#f8d7da'}; color:${u.activo ? '#0a3622' : '#842029'};">
+                ${u.activo ? 'Activo' : 'Inactivo'}
+              </span>
+            </td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#888;">${acceso}</td>
+            <td style="padding:0.75rem 1rem;">
+              <button onclick="abrirEditar(${u.id})"
+                style="background:#f0f0f0; color:#1a1a2e; border:none; border-radius:4px; padding:0.3rem 0.75rem; cursor:pointer; font-size:0.8rem; font-weight:600;">
+                Editar
+              </button>
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+window.abrirNuevo = function() {
+  modoEditar = false;
+  document.getElementById('modal-titulo').textContent      = 'Nuevo usuario';
+  document.getElementById('modal-id').value                = '';
+  document.getElementById('modal-nombre').value            = '';
+  document.getElementById('modal-email').value             = '';
+  document.getElementById('modal-password').value          = '';
+  document.getElementById('modal-rol').value               = '';
+  document.getElementById('modal-msg').style.display       = 'none';
+  document.getElementById('campo-email').style.display     = 'block';
+  document.getElementById('campo-password').style.display  = 'block';
+  document.getElementById('campo-activo').style.display    = 'none';
+  const btn = document.getElementById('modal-guardar');
+  btn.disabled    = false;
+  btn.textContent = 'Guardar';
+  document.getElementById('modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('modal-nombre').focus(), 100);
+};
+
+window.abrirEditar = function(id) {
+  const u = usuarios.find(x => x.id === id);
+  if (!u) return;
+  modoEditar = true;
+  document.getElementById('modal-titulo').textContent     = 'Editar usuario';
+  document.getElementById('modal-id').value               = u.id;
+  document.getElementById('modal-nombre').value           = u.nombre;
+  document.getElementById('modal-rol').value              = u.rol_id;
+  document.getElementById('modal-activo').checked         = u.activo === 1;
+  document.getElementById('modal-msg').style.display      = 'none';
+  document.getElementById('campo-email').style.display    = 'none';
+  document.getElementById('campo-password').style.display = 'none';
+  document.getElementById('campo-activo').style.display   = 'flex';
+  const btn = document.getElementById('modal-guardar');
+  btn.disabled    = false;
+  btn.textContent = 'Guardar cambios';
+  document.getElementById('modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('modal-nombre').focus(), 100);
+};
+
+window.cerrarModal = function() {
+  document.getElementById('modal').style.display = 'none';
+};
+
+window.guardarUsuario = async function() {
+  const msg = document.getElementById('modal-msg');
+  const btn = document.getElementById('modal-guardar');
+  msg.style.display = 'none';
+
+  const nombre = document.getElementById('modal-nombre').value.trim();
+  const rol_id = parseInt(document.getElementById('modal-rol').value);
+
+  if (!nombre) { mostrarError('El nombre es requerido.'); return; }
+  if (!rol_id) { mostrarError('Selecciona un rol.'); return; }
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    let res;
+
+    if (modoEditar) {
+      const id     = document.getElementById('modal-id').value;
+      const activo = document.getElementById('modal-activo').checked ? 1 : 0;
+      res = await apiFetch('/api/v1/usuarios/' + id, {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ nombre, rol_id, activo })
+      });
+    } else {
+      const email    = document.getElementById('modal-email').value.trim();
+      const password = document.getElementById('modal-password').value;
+
+      if (!email)    { mostrarError('El email es requerido.');    btn.disabled = false; btn.textContent = 'Guardar'; return; }
+      if (!password) { mostrarError('La contraseña es requerida.'); btn.disabled = false; btn.textContent = 'Guardar'; return; }
+      if (password.length < 8) { mostrarError('La contraseña debe tener al menos 8 caracteres.'); btn.disabled = false; btn.textContent = 'Guardar'; return; }
+
+      res = await apiFetch('/api/v1/usuarios', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ nombre, email, password, rol_id })
+      });
+    }
+
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      cerrarModal();
+      await cargarDatos();
+      document.getElementById('contenido').style.display = 'block';
+      document.getElementById('estado').style.display    = 'none';
+    } else {
+      mostrarError(data.error || 'Error al guardar.');
+      btn.disabled    = false;
+      btn.textContent = modoEditar ? 'Guardar cambios' : 'Guardar';
+    }
+  } catch (e) {
+    mostrarError('Error de conexión.');
+    btn.disabled    = false;
+    btn.textContent = modoEditar ? 'Guardar cambios' : 'Guardar';
+  }
+};
+
+function mostrarError(texto) {
+  const msg = document.getElementById('modal-msg');
+  msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+  msg.textContent   = texto;
+}
+
+cargarDatos();
+</script>

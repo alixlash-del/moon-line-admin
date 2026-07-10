@@ -1,0 +1,262 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+export const prerender = false;
+---
+
+<Layout title="Expediente del vendedor">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Expediente del vendedor</h2>
+    <a href="/vendedores" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver al listado</a>
+  </div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="encabezado" style="display:none;"></div>
+
+  <div id="tabs-nav" style="display:none; display:flex; gap:0.25rem; margin:1.5rem 0 1rem; border-bottom:2px solid #e5e5e5; flex-wrap:wrap;"></div>
+  <div id="tab-contenido" style="display:none;"></div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../../lib/auth.js';
+
+const TABS = [
+  { key: 'resumen',        label: 'Resumen' },
+  { key: 'pedidos',        label: 'Pedidos' },
+  { key: 'cobranza',       label: 'Cobranza' },
+  { key: 'clientes',       label: 'Clientes' },
+  { key: 'comisiones',     label: 'Comisiones' },
+  { key: 'consignaciones', label: 'Consignaciones' },
+  { key: 'actividad',      label: 'Actividad' },
+];
+
+const cache = {};
+let tabActual = 'resumen';
+
+function obtenerIdDeUrl() {
+  const partes = window.location.pathname.split('/').filter(Boolean);
+  return partes[partes.length - 1];
+}
+
+const vendedorId = obtenerIdDeUrl();
+
+async function cargarVendedor() {
+  const estadoEl     = document.getElementById('estado');
+  const encabezadoEl = document.getElementById('encabezado');
+  const tabsNavEl    = document.getElementById('tabs-nav');
+  const tabContEl    = document.getElementById('tab-contenido');
+
+  try {
+    const res = await apiFetch('/api/v1/vendedores/' + vendedorId);
+    if (!res) return;
+    if (!res.ok) {
+      estadoEl.textContent = 'Vendedor no encontrado.';
+      return;
+    }
+
+    const v = await res.json();
+
+    estadoEl.style.display  = 'none';
+    encabezadoEl.style.display = 'block';
+    tabsNavEl.style.display = 'flex';
+    tabContEl.style.display = 'block';
+
+    encabezadoEl.innerHTML = `
+      <div style="background:white; border-radius:8px; padding:1.5rem 2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <h3 style="font-size:1.2rem; font-weight:700; color:#1a1a2e; margin-bottom:0.3rem;">${v.nombre}</h3>
+            <p style="font-size:0.85rem; color:#888;">${v.codigo || '--'}</p>
+          </div>
+          ${v.activo
+            ? `<span style="background:#d1e7dd; color:#0a3622; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.78rem; font-weight:700;">Activo</span>`
+            : `<span style="background:#f8d7da; color:#842029; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.78rem; font-weight:700;">Inactivo</span>`
+          }
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; font-size:0.85rem; margin-top:1rem;">
+          <div><span style="color:#888;">Teléfono:</span><br><strong>${v.telefono || '--'}</strong></div>
+          <div><span style="color:#888;">Correo:</span><br><strong>${v.correo || '--'}</strong></div>
+          <div><span style="color:#888;">Zona:</span><br><strong>${v.zona || '--'}</strong></div>
+          <div><span style="color:#888;">Comisión:</span><br><strong>${Number(v.comision_default || 0)}%</strong></div>
+        </div>
+      </div>
+    `;
+
+    renderTabsNav();
+    cargarTab('resumen');
+
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar el vendedor.';
+  }
+}
+
+function renderTabsNav() {
+  const tabsNavEl = document.getElementById('tabs-nav');
+  tabsNavEl.innerHTML = TABS.map(t => `
+    <button
+      data-tab="${t.key}"
+      onclick="cambiarTab('${t.key}')"
+      style="padding:0.6rem 1rem; border:none; background:none; font-size:0.85rem; font-weight:600; cursor:pointer; color:${t.key === tabActual ? '#1a1a2e' : '#888'}; border-bottom:3px solid ${t.key === tabActual ? '#1a1a2e' : 'transparent'};">
+      ${t.label}
+    </button>
+  `).join('');
+}
+
+window.cambiarTab = function(key) {
+  tabActual = key;
+  renderTabsNav();
+  cargarTab(key);
+};
+
+async function cargarTab(key) {
+  const cont = document.getElementById('tab-contenido');
+  cont.innerHTML = '<div style="text-align:center; padding:2rem; color:#999;">Cargando...</div>';
+
+  if (cache[key]) {
+    renderTab(key, cache[key]);
+    return;
+  }
+
+  try {
+    const res = await apiFetch('/api/v1/vendedores/' + vendedorId + '/' + key);
+    if (!res) return;
+    const data = await res.json();
+    cache[key] = data;
+    renderTab(key, data);
+  } catch (e) {
+    cont.innerHTML = '<div style="text-align:center; padding:2rem; color:#842029;">Error al cargar esta pestaña.</div>';
+  }
+}
+
+function renderTab(key, data) {
+  const cont = document.getElementById('tab-contenido');
+
+  if (key === 'resumen') {
+    cont.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem;">
+        ${kpiCard('Ventas del mes', '$' + Number(data.ventas_mes || 0).toFixed(2))}
+        ${kpiCard('Ventas del año', '$' + Number(data.ventas_anio || 0).toFixed(2))}
+        ${kpiCard('Total de pedidos', data.total_pedidos || 0)}
+        ${kpiCard('Clientes atendidos', data.clientes_atendidos || 0)}
+        ${kpiCard('Comisión generada', '$' + Number(data.comision_generada || 0).toFixed(2))}
+        ${kpiCard('Comisión pagada', '$' + Number(data.comision_pagada || 0).toFixed(2))}
+        ${kpiCard('Comisión pendiente', '$' + Number(data.comision_pendiente || 0).toFixed(2))}
+        ${kpiCard('Consignaciones abiertas', data.consignaciones_abiertas || 0)}
+        ${kpiCard('Cobranza pendiente', '$' + Number(data.cobranza_pendiente || 0).toFixed(2))}
+      </div>
+    `;
+    return;
+  }
+
+  if (!Array.isArray(data) || data.length === 0) {
+    cont.innerHTML = '<div style="text-align:center; padding:2rem; color:#888; background:white; border-radius:8px;">Sin registros en esta sección.</div>';
+    return;
+  }
+
+  if (key === 'pedidos') {
+    cont.innerHTML = tabla(
+      ['Folio', 'Cliente', 'Total', 'Estado', 'Fecha', ''],
+      data.map(p => [
+        p.folio,
+        p.cliente_nombre || '--',
+        '$' + Number(p.total || 0).toFixed(2),
+        p.estado,
+        (p.fecha || '').slice(0, 10),
+        `<a href="/pedido/detalle?folio=${p.folio}" style="${linkStyle}">Ver</a>`
+      ])
+    );
+  } else if (key === 'cobranza') {
+    cont.innerHTML = tabla(
+      ['Documento', 'Pedido', 'Cliente', 'Saldo', 'Vencimiento', 'Estado', ''],
+      data.map(d => [
+        '#' + d.id,
+        d.pedido_folio || '--',
+        d.cliente_nombre || '--',
+        '$' + Number(d.monto_pendiente || 0).toFixed(2),
+        d.fecha_vencimiento,
+        d.estado,
+        `<a href="/cobranza" style="${linkStyle}">Ver en Cobranza</a>`
+      ])
+    );
+  } else if (key === 'clientes') {
+    cont.innerHTML = tabla(
+      ['Cliente', 'Teléfono', 'Ciudad', 'Pedidos', 'Total comprado', 'Último pedido'],
+      data.map(c => [
+        c.nombre,
+        c.telefono || '--',
+        c.ciudad || '--',
+        c.total_pedidos,
+        '$' + Number(c.total_comprado || 0).toFixed(2),
+        (c.ultimo_pedido || '').slice(0, 10)
+      ])
+    );
+  } else if (key === 'comisiones') {
+    cont.innerHTML = tabla(
+      ['Pedido', 'Monto base', 'Comisión', 'Estado', 'Devengada', ''],
+      data.map(c => [
+        c.pedido_folio || '--',
+        '$' + Number(c.monto_base || 0).toFixed(2),
+        '$' + Number(c.monto_comision || 0).toFixed(2),
+        c.estado,
+        (c.fecha_devengada || '').slice(0, 10),
+        `<a href="/comisiones" style="${linkStyle}">Ver en Comisiones</a>`
+      ])
+    );
+  } else if (key === 'consignaciones') {
+    cont.innerHTML = tabla(
+      ['Folio', 'Cliente', 'Estado', 'Consignado', 'Liquidado', ''],
+      data.map(c => [
+        c.folio,
+        c.cliente_nombre || '--',
+        c.estado,
+        '$' + Number(c.total_consignado || 0).toFixed(2),
+        '$' + Number(c.total_liquidado || 0).toFixed(2),
+        `<a href="/consignaciones" style="${linkStyle}">Ver en Consignaciones</a>`
+      ])
+    );
+  } else if (key === 'actividad') {
+    cont.innerHTML = tabla(
+      ['Fecha', 'Tipo', 'Descripción', 'Monto'],
+      data.map(a => [
+        (a.fecha || '').slice(0, 10),
+        a.tipo,
+        a.descripcion,
+        a.monto != null ? '$' + Number(a.monto).toFixed(2) : '--'
+      ])
+    );
+  }
+}
+
+const linkStyle = 'padding:0.25rem 0.6rem; background:#1a1a2e; color:white; border-radius:5px; font-size:0.78rem; font-weight:600; text-decoration:none; white-space:nowrap;';
+
+function kpiCard(label, valor) {
+  return `
+    <div style="background:white; border-radius:8px; padding:1.25rem; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="font-size:1.3rem; font-weight:800; color:#1a1a2e;">${valor}</div>
+      <div style="font-size:0.75rem; color:#888; margin-top:0.3rem;">${label}</div>
+    </div>
+  `;
+}
+
+function tabla(headers, filas) {
+  return `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:600px;">
+        <thead>
+          <tr>
+            ${headers.map(h => `<th style="background:#1a1a2e; color:white; padding:0.65rem 0.9rem; text-align:left; font-size:0.8rem;">${h}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${filas.map(fila => `
+            <tr style="border-bottom:1px solid #eee;">
+              ${fila.map(celda => `<td style="padding:0.65rem 0.9rem; font-size:0.85rem;">${celda}</td>`).join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+cargarVendedor();
+</script>

@@ -1,0 +1,687 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Configuración">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Configuración</h2>
+  </div>
+
+  <!-- PESTAÑAS -->
+  <div style="display:flex; gap:0.25rem; margin-bottom:1.5rem; border-bottom:2px solid #e0e0e0; overflow-x:auto;">
+    <button class="tab-btn activo" onclick="cambiarTab('negocio', this)">🏢 Negocio</button>
+    <button class="tab-btn" onclick="cambiarTab('operativo', this)">⚙️ Operativo</button>
+    <button class="tab-btn" onclick="cambiarTab('pagos', this)">💳 Pagos</button>
+    <button class="tab-btn" onclick="cambiarTab('bancos', this)">🏦 Bancos</button>
+    <button class="tab-btn" onclick="cambiarTab('promocion', this)">🎉 Promoción</button>
+    <button class="tab-btn" onclick="cambiarTab('precios', this)">💲 Precios</button>
+  </div>
+
+  <div id="msg-global" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+
+  <!-- PANEL NEGOCIO -->
+  <div id="panel-negocio" class="panel">
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Datos del negocio</h3>
+        <button onclick="guardarGrupo('negocio')"
+          style="background:#1a1a2e; color:white; padding:0.5rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          Guardar cambios
+        </button>
+      </div>
+      <div id="form-negocio" style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;"></div>
+    </div>
+  </div>
+
+  <!-- PANEL OPERATIVO -->
+  <div id="panel-operativo" class="panel" style="display:none;">
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Parámetros operativos</h3>
+        <button onclick="guardarGrupo('operativo')"
+          style="background:#1a1a2e; color:white; padding:0.5rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          Guardar cambios
+        </button>
+      </div>
+      <div id="form-operativo" style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;"></div>
+    </div>
+  </div>
+
+  <!-- PANEL PAGOS -->
+  <div id="panel-pagos" class="panel" style="display:none;">
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Métodos de pago</h3>
+        <button onclick="guardarGrupo('pagos')"
+          style="background:#1a1a2e; color:white; padding:0.5rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          Guardar cambios
+        </button>
+      </div>
+      <div id="form-pagos" style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;"></div>
+    </div>
+  </div>
+
+  <!-- PANEL BANCOS -->
+  <div id="panel-bancos" class="panel" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Cuentas bancarias</h3>
+      <button onclick="abrirModalCuenta()"
+        style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+        + Nueva cuenta
+      </button>
+    </div>
+    <div id="tabla-bancos"></div>
+  </div>
+
+  <!-- PANEL PROMOCIÓN -->
+  <div id="panel-promocion" class="panel" style="display:none;">
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Promoción del Home</h3>
+        <button onclick="guardarPromocion()"
+          style="background:#1a1a2e; color:white; padding:0.5rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          Guardar cambios
+        </button>
+      </div>
+      <div id="form-promocion" style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;"></div>
+    </div>
+  </div>
+
+  <!-- PANEL PRECIOS -->
+  <div id="panel-precios" class="panel" style="display:none;">
+    <div id="precios-materiales-container"></div>
+
+    <div style="text-align:right;">
+      <button onclick="guardarPrecios()"
+        style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+        Guardar y aplicar cambios
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL CUENTA BANCARIA -->
+  <div id="modal-cuenta" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:white; border-radius:10px; width:100%; max-width:520px; margin:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); overflow:hidden;">
+      <div style="background:#1a1a2e; color:white; padding:1.25rem 1.5rem; display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="modal-cuenta-titulo" style="font-size:1rem; font-weight:700; margin:0;"></h3>
+        <button onclick="cerrarModalCuenta()" style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer; opacity:0.7;">×</button>
+      </div>
+      <div style="padding:1.5rem;">
+        <div id="modal-cuenta-msg" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+        <input type="hidden" id="cuenta-id" />
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Alias *</label>
+            <input id="cuenta-alias" type="text" placeholder="Ej. BBVA Principal"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Banco *</label>
+            <input id="cuenta-banco" type="text" placeholder="Ej. BBVA Bancomer"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Titular *</label>
+            <input id="cuenta-titular" type="text" placeholder="Nombre completo del titular"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Tarjeta</label>
+            <input id="cuenta-tarjeta" type="text" placeholder="0000 0000 0000 0000"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Cuenta</label>
+            <input id="cuenta-cuenta" type="text" placeholder="Número de cuenta"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">CLABE</label>
+            <input id="cuenta-clabe" type="text" placeholder="18 dígitos"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Tipo</label>
+            <select id="cuenta-tipo" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;">
+              <option value="operativa">Operativa</option>
+              <option value="fiscal">Fiscal</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Orden</label>
+            <input id="cuenta-orden" type="number" min="0" value="0"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div id="campo-activa" style="display:none; grid-column:1/-1;">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.9rem; font-weight:600; cursor:pointer; color:#444;">
+              <input id="cuenta-activa" type="checkbox" style="width:16px; height:16px;" />
+              Cuenta activa
+            </label>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.75rem; margin-top:1.5rem;">
+          <button id="btn-guardar-cuenta" onclick="guardarCuenta()"
+            style="flex:2; background:#1a1a2e; color:white; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            Guardar
+          </button>
+          <button onclick="cerrarModalCuenta()"
+            style="flex:1; background:#f5f5f5; color:#444; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .tab-btn {
+    padding: 0.6rem 1.25rem;
+    border: none;
+    background: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: #888;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .tab-btn:hover { color: #1a1a2e; }
+  .tab-btn.activo { color: #1a1a2e; border-bottom-color: #1a1a2e; }
+
+  .campo-config {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .campo-config .cfg-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #333;
+  }
+  .campo-config .cfg-desc {
+    font-size: 0.75rem;
+    color: #999;
+    margin-bottom: 0.15rem;
+  }
+  .campo-config input,
+  .campo-config select {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    color: #222;
+    background: white;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .campo-config input:disabled,
+  .campo-config select:disabled {
+    background: #f5f5f5;
+    color: #999;
+    cursor: not-allowed;
+  }
+  .precios-bloque-material {
+    background: white;
+    border-radius: 8px;
+    padding: 2rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    margin-bottom: 1.5rem;
+  }
+</style>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+let config           = {};
+let cuentas          = [];
+let promocion        = {};
+let precios          = [];
+let modoEditarCuenta = false;
+
+const NIVELES_PRECIO = [
+  { campo: 'precio_base', etiqueta: 'Precio Base' },
+  { campo: 'precio_n1',   etiqueta: '25 pares' },
+  { campo: 'precio_n2',   etiqueta: '50 pares' },
+  { campo: 'precio_n3',   etiqueta: '100 pares' },
+  { campo: 'precio_n4',   etiqueta: '200 pares' },
+  { campo: 'precio_n5',   etiqueta: '500 pares' },
+  { campo: 'precio_n6',   etiqueta: '1000 pares' },
+];
+
+// Convierte el texto real del material (ej. "Seda 100%") en un slug
+// seguro para usar como id de elementos HTML (ej. "seda-100").
+function slugMaterial(material) {
+  return material
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+async function cargarDatos() {
+  try {
+    const [resConfig, resCuentas, resPromocion, resPrecios] = await Promise.all([
+      apiFetch('/api/v1/configuracion'),
+      apiFetch('/api/v1/cuentas-bancarias'),
+      apiFetch('/api/v1/promociones'),
+      apiFetch('/api/v1/configuracion/precios')
+    ]);
+    if (!resConfig || !resCuentas || !resPromocion || !resPrecios) return;
+
+    const lista       = await resConfig.json();
+    cuentas            = await resCuentas.json();
+    promocion          = await resPromocion.json();
+    const dataPrecios  = await resPrecios.json();
+
+    lista.forEach(p => { config[p.clave] = p; });
+    precios = dataPrecios.materiales || [];
+
+    renderGrupo('negocio',   'form-negocio');
+    renderGrupo('operativo', 'form-operativo');
+    renderGrupo('pagos',     'form-pagos');
+    renderCuentas();
+    renderPromocion();
+    renderPrecios();
+
+  } catch(e) {
+    mostrarMsgGlobal('Error al cargar configuración.', false);
+  }
+}
+
+function renderGrupo(grupo, containerId) {
+  const container = document.getElementById(containerId);
+  const params    = Object.values(config).filter(p => p.grupo === grupo);
+
+  container.innerHTML = params.map(p => {
+    const disabled = p.editable === 0 ? 'disabled' : '';
+    const desc     = p.descripcion
+      ? `<span class="cfg-desc">${p.descripcion}</span>`
+      : '';
+
+    if (p.tipo === 'booleano') {
+      return `<div class="campo-config">
+        <span class="cfg-label">${p.etiqueta || p.clave}</span>
+        ${desc}
+        <select id="cfg-${p.clave}" data-clave="${p.clave}" ${disabled}>
+          <option value="1" ${p.valor === '1' ? 'selected' : ''}>Activo</option>
+          <option value="0" ${p.valor === '0' ? 'selected' : ''}>Inactivo</option>
+        </select>
+      </div>`;
+    }
+
+    return `<div class="campo-config">
+      <span class="cfg-label">${p.etiqueta || p.clave}</span>
+      ${desc}
+      <input
+        type="${p.tipo === 'numero' ? 'number' : 'text'}"
+        id="cfg-${p.clave}"
+        data-clave="${p.clave}"
+        value="${p.valor || ''}"
+        ${disabled} />
+    </div>`;
+  }).join('');
+}
+
+function renderPromocion() {
+  const container = document.getElementById('form-promocion');
+
+  container.innerHTML = `
+    <div class="campo-config">
+      <span class="cfg-label">Nombre interno</span>
+      <span class="cfg-desc">Solo para identificar la promoción en el Dashboard.</span>
+      <input type="text" id="promo-nombre" value="${promocion.nombre || ''}" />
+    </div>
+    <div class="campo-config">
+      <span class="cfg-label">Estado</span>
+      <span class="cfg-desc">Solo una promoción puede estar activa a la vez.</span>
+      <select id="promo-activa">
+        <option value="1" ${promocion.activa === 1 ? 'selected' : ''}>Activa</option>
+        <option value="0" ${promocion.activa === 0 ? 'selected' : ''}>Inactiva</option>
+      </select>
+    </div>
+    <div class="campo-config" style="grid-column:1/-1;">
+      <span class="cfg-label">Texto principal (Home)</span>
+      <span class="cfg-desc">Mensaje destacado que verán los clientes en la tienda.</span>
+      <input type="text" id="promo-descripcion" value="${promocion.descripcion || ''}" />
+    </div>
+    <div class="campo-config" style="grid-column:1/-1;">
+      <span class="cfg-label">Texto secundario (Home)</span>
+      <span class="cfg-desc">Texto de apoyo, más pequeño, debajo del principal.</span>
+      <input type="text" id="promo-descripcion-secundaria" value="${promocion.descripcion_secundaria || ''}" />
+    </div>
+    <div class="campo-config">
+      <span class="cfg-label">Porcentaje de descuento</span>
+      <span class="cfg-desc">Valor mayor a 0. Ej. 15 = 15%.</span>
+      <input type="number" id="promo-valor" min="0" step="0.01" value="${promocion.valor ?? ''}" />
+    </div>
+    <div class="campo-config">
+      <span class="cfg-label">Monto mínimo de compra</span>
+      <span class="cfg-desc">Déjalo vacío para no exigir mínimo.</span>
+      <input type="number" id="promo-monto-minimo" min="0" step="0.01" value="${promocion.monto_minimo ?? ''}" />
+    </div>
+  `;
+}
+
+function renderPrecios() {
+  const container = document.getElementById('precios-materiales-container');
+
+  if (!Array.isArray(precios) || precios.length === 0) {
+    container.innerHTML = '<div style="background:white; border-radius:8px; padding:2rem; text-align:center; color:#999; box-shadow:0 1px 4px rgba(0,0,0,0.08);">No hay materiales configurados todavía.</div>';
+    return;
+  }
+
+  container.innerHTML = precios.map(m => {
+    const slug = slugMaterial(m.material);
+    return `
+      <div class="precios-bloque-material">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.5rem;">${m.material}</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;">
+          ${NIVELES_PRECIO.map(n => `
+            <div class="campo-config">
+              <span class="cfg-label">${n.etiqueta}</span>
+              <input type="number" min="0" step="0.01"
+                id="precio-${slug}-${n.campo}"
+                data-material="${m.material}"
+                value="${m[n.campo] ?? ''}" />
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderCuentas() {
+  const container = document.getElementById('tabla-bancos');
+
+  if (!Array.isArray(cuentas) || cuentas.length === 0) {
+    container.innerHTML = '<div style="background:white; border-radius:8px; padding:2rem; text-align:center; color:#999; box-shadow:0 1px 4px rgba(0,0,0,0.08);">No hay cuentas bancarias registradas.</div>';
+    return;
+  }
+
+  container.innerHTML = `
+    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <thead><tr>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Alias</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Banco</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Titular</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">CLABE</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Tipo</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+      </tr></thead>
+      <tbody>
+        ${cuentas.map(c => `
+          <tr style="border-bottom:1px solid #eee; ${!c.activa ? 'opacity:0.55;' : ''}">
+            <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:600; color:#1a1a2e;">${c.alias}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#444;">${c.banco}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#444;">${c.titular}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666; font-family:monospace;">${c.clabe || '--'}</td>
+            <td style="padding:0.75rem 1rem;">
+              <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${c.tipo === 'fiscal' ? '#ffe8cc' : '#cfe2ff'}; color:${c.tipo === 'fiscal' ? '#b45309' : '#084298'};">
+                ${c.tipo === 'fiscal' ? 'Fiscal' : 'Operativa'}
+              </span>
+            </td>
+            <td style="padding:0.75rem 1rem;">
+              <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${c.activa ? '#d1e7dd' : '#f8d7da'}; color:${c.activa ? '#0a3622' : '#842029'};">
+                ${c.activa ? 'Activa' : 'Inactiva'}
+              </span>
+            </td>
+            <td style="padding:0.75rem 1rem;">
+              <button onclick="abrirModalCuenta(${c.id})"
+                style="background:#f0f0f0; color:#1a1a2e; border:none; border-radius:4px; padding:0.3rem 0.75rem; cursor:pointer; font-size:0.8rem; font-weight:600;">
+                Editar
+              </button>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+window.cambiarTab = function(tab, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activo'));
+  document.getElementById('panel-' + tab).style.display = 'block';
+  btn.classList.add('activo');
+};
+
+async function guardarGrupo(grupo) {
+  const inputs  = document.querySelectorAll(`#form-${grupo} [data-clave]`);
+  const cambios = {};
+  inputs.forEach(el => {
+    if (!el.disabled) cambios[el.dataset.clave] = el.value;
+  });
+  if (Object.keys(cambios).length === 0) return;
+
+  try {
+    const res = await apiFetch('/api/v1/configuracion', {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(cambios)
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (res.ok) {
+      mostrarMsgGlobal('✓ Configuración guardada correctamente.', true);
+    } else {
+      mostrarMsgGlobal(data.error || 'Error al guardar.', false);
+    }
+  } catch(e) {
+    mostrarMsgGlobal('Error de conexión.', false);
+  }
+}
+
+window.guardarGrupo = guardarGrupo;
+
+window.guardarPromocion = async function() {
+  const nombre                 = document.getElementById('promo-nombre').value.trim();
+  const descripcion            = document.getElementById('promo-descripcion').value.trim();
+  const descripcionSecundaria  = document.getElementById('promo-descripcion-secundaria').value.trim();
+  const valorRaw                = document.getElementById('promo-valor').value;
+  const montoMinimoRaw          = document.getElementById('promo-monto-minimo').value;
+  const activa                  = document.getElementById('promo-activa').value === '1';
+
+  const valor = valorRaw === '' ? undefined : parseFloat(valorRaw);
+  if (valor !== undefined && (isNaN(valor) || valor <= 0)) {
+    mostrarMsgGlobal('El porcentaje de descuento debe ser mayor a 0.', false);
+    return;
+  }
+
+  const body = {
+    nombre,
+    descripcion,
+    descripcion_secundaria: descripcionSecundaria,
+    activa,
+  };
+  if (valor !== undefined) body.valor = valor;
+  body.monto_minimo = montoMinimoRaw === '' ? null : parseFloat(montoMinimoRaw);
+
+  try {
+    const res = await apiFetch('/api/v1/promociones/' + promocion.id, {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body)
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      const resPromocion = await apiFetch('/api/v1/promociones');
+      if (resPromocion) { promocion = await resPromocion.json(); renderPromocion(); }
+      mostrarMsgGlobal('✓ Promoción guardada correctamente.', true);
+    } else {
+      mostrarMsgGlobal(data.error || 'Error al guardar la promoción.', false);
+    }
+  } catch(e) {
+    mostrarMsgGlobal('Error de conexión.', false);
+  }
+};
+
+window.guardarPrecios = async function() {
+  const materiales = [];
+
+  for (const m of precios) {
+    const slug  = slugMaterial(m.material);
+    const datos = { material: m.material };
+    let valido  = true;
+
+    for (const n of NIVELES_PRECIO) {
+      const el  = document.getElementById(`precio-${slug}-${n.campo}`);
+      const val = parseFloat(el.value);
+      if (isNaN(val) || val <= 0) {
+        mostrarMsgGlobal(`${n.etiqueta} de "${m.material}" debe ser un numero mayor a 0.`, false);
+        valido = false;
+        break;
+      }
+      datos[n.campo] = val;
+    }
+
+    if (!valido) return;
+    materiales.push(datos);
+  }
+
+  try {
+    const res = await apiFetch('/api/v1/configuracion/precios', {
+      method:  'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ materiales })
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      const resPrecios = await apiFetch('/api/v1/configuracion/precios');
+      if (resPrecios) {
+        const dataPrecios = await resPrecios.json();
+        precios = dataPrecios.materiales || [];
+        renderPrecios();
+      }
+      mostrarMsgGlobal(`✓ Precios actualizados. ${data.productos_actualizados} productos modificados.`, true);
+    } else {
+      mostrarMsgGlobal(data.error || 'Error al guardar los precios.', false);
+    }
+  } catch(e) {
+    mostrarMsgGlobal('Error de conexión.', false);
+  }
+};
+
+window.abrirModalCuenta = function(id) {
+  modoEditarCuenta = !!id;
+  const titulo = document.getElementById('modal-cuenta-titulo');
+  const btn    = document.getElementById('btn-guardar-cuenta');
+  document.getElementById('modal-cuenta-msg').style.display = 'none';
+  document.getElementById('campo-activa').style.display     = modoEditarCuenta ? 'block' : 'none';
+
+  if (id) {
+    const c = cuentas.find(x => x.id === id);
+    if (!c) return;
+    titulo.textContent                               = 'Editar cuenta';
+    btn.textContent                                  = 'Guardar cambios';
+    document.getElementById('cuenta-id').value      = c.id;
+    document.getElementById('cuenta-alias').value   = c.alias;
+    document.getElementById('cuenta-banco').value   = c.banco;
+    document.getElementById('cuenta-titular').value = c.titular;
+    document.getElementById('cuenta-tarjeta').value = c.tarjeta || '';
+    document.getElementById('cuenta-cuenta').value  = c.cuenta  || '';
+    document.getElementById('cuenta-clabe').value   = c.clabe   || '';
+    document.getElementById('cuenta-tipo').value    = c.tipo    || 'operativa';
+    document.getElementById('cuenta-orden').value   = c.orden   || 0;
+    document.getElementById('cuenta-activa').checked = c.activa === 1;
+  } else {
+    titulo.textContent = 'Nueva cuenta bancaria';
+    btn.textContent    = 'Guardar';
+    document.getElementById('cuenta-id').value      = '';
+    document.getElementById('cuenta-alias').value   = '';
+    document.getElementById('cuenta-banco').value   = '';
+    document.getElementById('cuenta-titular').value = '';
+    document.getElementById('cuenta-tarjeta').value = '';
+    document.getElementById('cuenta-cuenta').value  = '';
+    document.getElementById('cuenta-clabe').value   = '';
+    document.getElementById('cuenta-tipo').value    = 'operativa';
+    document.getElementById('cuenta-orden').value   = '0';
+  }
+
+  btn.disabled = false;
+  document.getElementById('modal-cuenta').style.display = 'flex';
+  setTimeout(() => document.getElementById('cuenta-alias').focus(), 100);
+};
+
+window.cerrarModalCuenta = function() {
+  document.getElementById('modal-cuenta').style.display = 'none';
+};
+
+window.guardarCuenta = async function() {
+  const msg = document.getElementById('modal-cuenta-msg');
+  const btn = document.getElementById('btn-guardar-cuenta');
+  msg.style.display = 'none';
+
+  const alias   = document.getElementById('cuenta-alias').value.trim();
+  const banco   = document.getElementById('cuenta-banco').value.trim();
+  const titular = document.getElementById('cuenta-titular').value.trim();
+
+  if (!alias)   { mostrarErrorModal('El alias es requerido.');   return; }
+  if (!banco)   { mostrarErrorModal('El banco es requerido.');   return; }
+  if (!titular) { mostrarErrorModal('El titular es requerido.'); return; }
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  const body = {
+    alias, banco, titular,
+    tarjeta: document.getElementById('cuenta-tarjeta').value.trim() || null,
+    cuenta:  document.getElementById('cuenta-cuenta').value.trim()  || null,
+    clabe:   document.getElementById('cuenta-clabe').value.trim()   || null,
+    tipo:    document.getElementById('cuenta-tipo').value,
+    orden:   parseInt(document.getElementById('cuenta-orden').value) || 0,
+  };
+
+  if (modoEditarCuenta) {
+    body.activa = document.getElementById('cuenta-activa').checked ? 1 : 0;
+  }
+
+  try {
+    const id  = document.getElementById('cuenta-id').value;
+    const url = modoEditarCuenta ? '/api/v1/cuentas-bancarias/' + id : '/api/v1/cuentas-bancarias';
+    const res = await apiFetch(url, {
+      method:  modoEditarCuenta ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body)
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      cerrarModalCuenta();
+      const resCuentas = await apiFetch('/api/v1/cuentas-bancarias');
+      if (resCuentas) { cuentas = await resCuentas.json(); renderCuentas(); }
+      mostrarMsgGlobal('✓ Cuenta guardada correctamente.', true);
+    } else {
+      mostrarErrorModal(data.error || 'Error al guardar.');
+      btn.disabled    = false;
+      btn.textContent = modoEditarCuenta ? 'Guardar cambios' : 'Guardar';
+    }
+  } catch(e) {
+    mostrarErrorModal('Error de conexión.');
+    btn.disabled    = false;
+    btn.textContent = modoEditarCuenta ? 'Guardar cambios' : 'Guardar';
+  }
+};
+
+function mostrarMsgGlobal(texto, ok) {
+  const msg = document.getElementById('msg-global');
+  msg.style.cssText = `display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:${ok ? '#d1e7dd' : '#f8d7da'}; color:${ok ? '#0a3622' : '#842029'};`;
+  msg.textContent   = texto;
+  setTimeout(() => { msg.style.display = 'none'; }, 3000);
+}
+
+function mostrarErrorModal(texto) {
+  const msg = document.getElementById('modal-cuenta-msg');
+  msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+  msg.textContent   = texto;
+}
+
+cargarDatos();
+</script>

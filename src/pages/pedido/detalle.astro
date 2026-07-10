@@ -1,0 +1,738 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Detalle de Pedido">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;" id="titulo">Pedido</h2>
+    <div style="display:flex; gap:0.75rem; align-items:center;">
+      <button onclick="window.open('/pedido/imprimir/?folio=' + new URLSearchParams(window.location.search).get('folio'), '_blank')"
+        style="background:#1a1a2e; color:white; border:none; border-radius:6px; padding:0.5rem 1rem; font-size:0.85rem; font-weight:600; cursor:pointer;">
+        🖨️ Imprimir
+      </button>
+      <a href="/" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+    </div>
+  </div>
+
+  <div id="cargando" style="text-align:center; padding:3rem; color:#999;">Cargando pedido...</div>
+  <div id="error" style="display:none; text-align:center; padding:3rem; color:#842029;">Pedido no encontrado.</div>
+  <div id="contenido" style="display:none; max-width:800px;">
+    <div style="display:grid; gap:1.5rem;">
+
+      <!-- INFO DEL PEDIDO -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Información del pedido</h3>
+        <div id="msg" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Folio</p>
+            <p id="d-folio" style="font-size:0.95rem; font-weight:700;"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Cliente</p>
+            <p id="d-cliente" style="font-size:0.95rem;"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Fecha</p>
+            <p id="d-fecha" style="font-size:0.95rem;"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Estado</p>
+            <p id="d-estado"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Origen</p>
+            <p id="d-origen"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Método de pago</p>
+            <p id="d-metodo" style="font-size:0.9rem; font-weight:600; color:#222;"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Subtotal</p>
+            <p id="d-subtotal" style="font-size:0.95rem;"></p>
+          </div>
+          <div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:0.2rem;">Descuento</p>
+            <p id="d-descuento" style="font-size:0.95rem;"></p>
+          </div>
+        </div>
+
+        <div style="text-align:right; font-size:1.2rem; font-weight:700; color:#1a1a2e; border-top:1px solid #eee; padding-top:1rem;">
+          Total: <span id="d-total"></span>
+        </div>
+
+        <div id="d-notas-contenedor" style="display:none; margin-top:1rem; padding:0.75rem; background:#f9f9f9; border-radius:6px; font-size:0.9rem; color:#555;"></div>
+        <div id="d-pago" style="display:none; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.85rem;"></div>
+
+        <div style="margin-top:1.25rem; text-align:right;">
+          <a id="btn-cobrar" href="#" style="display:none; background:#0a3622; color:white; padding:0.6rem 1.25rem; border-radius:6px; text-decoration:none; font-size:0.9rem; font-weight:600;">
+            💳 Cobrar
+          </a>
+        </div>
+      </div>
+
+      <!-- INFORMACIÓN DE ENVÍO -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+          <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e;">Información de envío</h3>
+          <button id="btn-editar-info" onclick="abrirEdicion()"
+            style="background:#f0f0f0; color:#1a1a2e; border:none; border-radius:6px; padding:0.4rem 1rem; font-size:0.85rem; font-weight:600; cursor:pointer;">
+            ✏️ Editar
+          </button>
+        </div>
+
+        <!-- VISTA DE ENVÍO — siempre visible -->
+        <div id="info-envio-vista" style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;"></div>
+
+        <!-- PANEL EDICIÓN -->
+        <div id="panel-edicion" style="display:none; margin-top:1.5rem; border-top:1px solid #eee; padding-top:1.5rem;">
+          <div id="msg-edicion" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+
+            <div style="grid-column:1/-1;">
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Cliente</label>
+              <div style="display:flex; gap:0.5rem; align-items:flex-start; flex-wrap:wrap;">
+                <div style="flex:1; position:relative; min-width:200px;">
+                  <input id="edit-cliente-buscar" type="text" placeholder="Buscar cliente por nombre o teléfono..."
+                    style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+                  <input type="hidden" id="edit-cliente-id" />
+                  <div id="edit-cliente-lista" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.12); max-height:200px; overflow-y:auto; z-index:999; margin-top:2px;"></div>
+                </div>
+                <button onclick="abrirModalNuevoCliente()"
+                  style="background:#f0f0f0; color:#1a1a2e; border:none; border-radius:6px; padding:0.6rem 0.9rem; font-size:0.85rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+                  + Nuevo cliente
+                </button>
+              </div>
+              <div id="edit-cliente-confirm" style="display:none; margin-top:0.4rem; padding:0.4rem 0.75rem; background:#f0faf4; border:1px solid #a3d9b1; border-radius:6px; font-size:0.8rem; color:#0a3622;"></div>
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre de envío</label>
+              <input id="edit-envio-nombre" type="text" placeholder="Nombre del destinatario"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Teléfono</label>
+              <input id="edit-envio-telefono" type="text" placeholder="10 dígitos"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div style="grid-column:1/-1;">
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Correo electrónico</label>
+              <input id="edit-envio-correo" type="email" placeholder="correo@ejemplo.com"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div style="grid-column:1/-1;">
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Empresa <span style="font-weight:400; color:#aaa; font-size:0.8rem;">(opcional)</span></label>
+              <input id="edit-envio-empresa" type="text" placeholder="Nombre de la empresa"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div style="grid-column:1/-1;">
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Dirección (calle y número)</label>
+              <input id="edit-envio-direccion" type="text" placeholder="Calle y número exterior"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Número interior <span style="font-weight:400; color:#aaa; font-size:0.8rem;">(opcional)</span></label>
+              <input id="edit-envio-numero-interior" type="text" placeholder="Depto, local, piso..."
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Colonia</label>
+              <input id="edit-envio-colonia" type="text"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Ciudad</label>
+              <input id="edit-envio-ciudad" type="text"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Estado</label>
+              <input id="edit-envio-estado" type="text"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Código postal</label>
+              <input id="edit-envio-cp" type="text"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div style="grid-column:1/-1;">
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Referencia</label>
+              <input id="edit-envio-referencia" type="text" placeholder="Entre calles, punto de referencia..."
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Método de pago</label>
+              <select id="edit-metodo-pago"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; background:white;">
+                <option value="">Sin definir</option>
+                <option value="TRANSFERENCIA">Transferencia SPEI</option>
+                <option value="DEPOSITO">Depósito en efectivo</option>
+                <option value="PAYPAL">PayPal</option>
+                <option value="CONEKTA">Tarjeta (Conekta)</option>
+                <option value="EFECTIVO">Efectivo</option>
+                <option value="WHATSAPP">WhatsApp</option>
+                <option value="OTRO">Otro</option>
+              </select>
+            </div>
+
+            <div style="grid-column:1/-1;">
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Notas / Observaciones</label>
+              <textarea id="edit-notas" rows="2"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; resize:vertical;"></textarea>
+            </div>
+
+          </div>
+
+          <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
+            <button onclick="cancelarEdicion()"
+              style="background:#f5f5f5; color:#444; border:none; border-radius:6px; padding:0.6rem 1.25rem; font-size:0.9rem; font-weight:600; cursor:pointer;">
+              Cancelar
+            </button>
+            <button onclick="guardarInfo()"
+              style="background:#1a1a2e; color:white; border:none; border-radius:6px; padding:0.6rem 1.25rem; font-size:0.9rem; font-weight:600; cursor:pointer;">
+              Guardar cambios
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRODUCTOS -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Productos del pedido</h3>
+        <div id="items-contenido"></div>
+      </div>
+
+      <!-- CAMBIAR ESTADO -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:0.5rem;">Cambiar estado</h3>
+        <p style="font-size:0.8rem; color:#888; margin-bottom:1.25rem;">Solo se muestran las transiciones permitidas desde el estado actual.</p>
+        <div id="selector-estado"></div>
+        <div id="msg-estado" style="display:none; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem;"></div>
+      </div>
+
+      <!-- NOTIFICACIONES -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:0.5rem;">Notificaciones</h3>
+        <p style="font-size:0.8rem; color:#888; margin-bottom:1.25rem;">Envía la nota de venta por correo al cliente.</p>
+        <button id="btn-enviar-correo" onclick="enviarNotificacion()"
+          style="background:#1a1a2e; color:white; border:none; border-radius:6px; padding:0.6rem 1.2rem; font-size:0.85rem; font-weight:600; cursor:pointer;">
+          Enviar por correo
+        </button>
+        <div id="msg-notificacion" style="display:none; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem;"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL NUEVO CLIENTE -->
+  <div id="modal-nuevo-cliente" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center;">
+    <div style="background:white; border-radius:10px; width:100%; max-width:480px; margin:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); overflow:hidden;">
+      <div style="background:#1a1a2e; color:white; padding:1.25rem 1.5rem; display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-size:1rem; font-weight:700; margin:0;">Nuevo cliente</h3>
+        <button onclick="cerrarModalNuevoCliente()" style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer; opacity:0.7;">×</button>
+      </div>
+      <div style="padding:1.5rem;">
+        <div id="msg-nuevo-cliente" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div style="grid-column:1/-1;">
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+            <input id="nc-nombre" type="text" placeholder="Nombre completo"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Teléfono</label>
+            <input id="nc-telefono" type="text" placeholder="10 dígitos"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Email</label>
+            <input id="nc-email" type="email" placeholder="correo@ejemplo.com"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Ciudad</label>
+            <input id="nc-ciudad" type="text"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Estado</label>
+            <input id="nc-estado" type="text"
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+        </div>
+        <div style="display:flex; gap:0.75rem; margin-top:1.5rem;">
+          <button id="btn-guardar-nc" onclick="guardarNuevoCliente()"
+            style="flex:2; background:#1a1a2e; color:white; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            Crear cliente
+          </button>
+          <button onclick="cerrarModalNuevoCliente()"
+            style="flex:1; background:#f5f5f5; color:#444; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+const TRANSICIONES = {
+  PENDIENTE:      ['PAGO_PENDIENTE', 'PAGADO', 'CANCELADO'],
+  PAGO_PENDIENTE: ['PAGADO', 'CANCELADO'],
+  PAGADO:         ['PREPARANDO', 'CANCELADO'],
+  PREPARANDO:     ['EMPACADO', 'CANCELADO'],
+  EMPACADO:       ['ENVIADO', 'CANCELADO'],
+  ENVIADO:        ['ENTREGADO'],
+  ENTREGADO:      [],
+  CANCELADO:      [],
+  CONFIRMADO:     ['PREPARANDO', 'CANCELADO'],
+  SURTIDO:        ['ENVIADO', 'CANCELADO'],
+};
+
+const COLORES_ESTADO = {
+  PENDIENTE:      { bg: '#e9ecef', color: '#495057' },
+  PAGO_PENDIENTE: { bg: '#ffe8cc', color: '#b45309' },
+  PAGADO:         { bg: '#d1e7dd', color: '#0a3622' },
+  PREPARANDO:     { bg: '#cfe2ff', color: '#084298' },
+  EMPACADO:       { bg: '#e2d9f3', color: '#432874' },
+  ENVIADO:        { bg: '#cff4fc', color: '#055160' },
+  ENTREGADO:      { bg: '#c3fae8', color: '#0a3622' },
+  CANCELADO:      { bg: '#f8d7da', color: '#842029' },
+  CONFIRMADO:     { bg: '#d1e7dd', color: '#0a3622' },
+  SURTIDO:        { bg: '#e2d9f3', color: '#432874' },
+};
+
+const ETIQUETAS_ESTADO = {
+  PENDIENTE:      'Pendiente',
+  PAGO_PENDIENTE: 'Pago pendiente',
+  PAGADO:         'Pagado',
+  PREPARANDO:     'Preparando',
+  EMPACADO:       'Empacado',
+  ENVIADO:        'Enviado',
+  ENTREGADO:      'Entregado',
+  CANCELADO:      'Cancelado',
+  CONFIRMADO:     'Pagado',
+  SURTIDO:        'Empacado',
+};
+
+const ORIGEN_CONFIG = {
+  TIENDA:   { icono: '🛒', label: 'Tienda',   bg: '#cfe2ff', color: '#084298' },
+  WHATSAPP: { icono: '💬', label: 'WhatsApp', bg: '#d1e7dd', color: '#0a3622' },
+  ERP:      { icono: '🖥️', label: 'ERP',      bg: '#e9ecef', color: '#495057' },
+};
+
+const params = new URLSearchParams(window.location.search);
+const folio  = params.get('folio');
+
+if (!folio) {
+  document.getElementById('cargando').style.display = 'none';
+  document.getElementById('error').style.display    = 'block';
+} else {
+  cargarPedido();
+}
+
+let estadoActual = '';
+let pedidoData   = null;
+let clientes     = [];
+
+async function cargarClientes() {
+  const res = await apiFetch('/api/v1/clientes');
+  if (!res) return;
+  const data = await res.json();
+  clientes = Array.isArray(data) ? data.filter(c => c.activo) : [];
+}
+
+async function cargarPedido() {
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio);
+    if (!res) return;
+    if (!res.ok) throw new Error('not found');
+    pedidoData   = await res.json();
+    estadoActual = pedidoData.estado;
+
+    document.getElementById('titulo').textContent      = 'Pedido — ' + pedidoData.folio;
+    document.getElementById('d-folio').textContent     = pedidoData.folio;
+    document.getElementById('d-cliente').textContent   = pedidoData.cliente_nombre || '--';
+    document.getElementById('d-fecha').textContent     = pedidoData.fecha ? pedidoData.fecha.slice(0,10) : '--';
+    document.getElementById('d-subtotal').textContent  = '$' + Number(pedidoData.subtotal || 0).toFixed(2);
+    document.getElementById('d-descuento').textContent = '$' + Number(pedidoData.descuento || 0).toFixed(2);
+    document.getElementById('d-total').textContent     = '$' + Number(pedidoData.total || 0).toFixed(2);
+    document.getElementById('d-metodo').textContent    = pedidoData.metodo_pago || '--';
+
+    renderBadgeEstado(pedidoData.estado);
+    renderBadgeOrigen(pedidoData.origen);
+    renderInfoEnvio(pedidoData);
+
+    if (pedidoData.notas) {
+      const n = document.getElementById('d-notas-contenedor');
+      n.style.display = 'block';
+      n.innerHTML = '<strong>Notas:</strong> ' + pedidoData.notas;
+    }
+
+    const pagoEl    = document.getElementById('d-pago');
+    const btnCobrar = document.getElementById('btn-cobrar');
+
+    if (pedidoData.pagado === 1) {
+      pagoEl.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.85rem; background:#d1e7dd; color:#0a3622;';
+      pagoEl.innerHTML = '✓ <strong>Pagado</strong>' +
+        (pedidoData.metodo_pago     ? ' · ' + pedidoData.metodo_pago     : '') +
+        (pedidoData.referencia_pago ? ' · Ref: ' + pedidoData.referencia_pago : '') +
+        (pedidoData.fecha_pago      ? ' · ' + pedidoData.fecha_pago.slice(0,10) : '');
+    } else if (pedidoData.estado !== 'CANCELADO') {
+      pagoEl.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.85rem; background:#fff3cd; color:#856404;';
+      pagoEl.textContent   = '⚠ Pendiente de pago';
+      btnCobrar.style.display = 'inline-block';
+      btnCobrar.href = '/pedido/checkout?folio=' + folio;
+    }
+
+    const itemsEl = document.getElementById('items-contenido');
+    if (!pedidoData.items || pedidoData.items.length === 0) {
+      itemsEl.innerHTML = '<p style="color:#999; font-size:0.9rem;">Sin productos.</p>';
+    } else {
+      itemsEl.innerHTML = `
+        <table style="width:100%; border-collapse:collapse;">
+          <thead><tr>
+            <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:left; font-size:0.8rem; color:#444;">Producto</th>
+            <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:left; font-size:0.8rem; color:#444;">Nivel</th>
+            <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:right; font-size:0.8rem; color:#444;">Precio</th>
+            <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:right; font-size:0.8rem; color:#444;">Cantidad</th>
+            <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:right; font-size:0.8rem; color:#444;">Subtotal</th>
+          </tr></thead>
+          <tbody>
+            ${pedidoData.items.map(i => `
+              <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.5rem 0.75rem; font-size:0.85rem;">${i.codigo} — ${i.producto_nombre}</td>
+                <td style="padding:0.5rem 0.75rem; font-size:0.85rem;">${i.nivel_precio || 'BASE'}</td>
+                <td style="padding:0.5rem 0.75rem; font-size:0.85rem; text-align:right;">$${Number(i.precio_unitario || i.precio || 0).toFixed(2)}</td>
+                <td style="padding:0.5rem 0.75rem; font-size:0.85rem; text-align:right;">${i.cantidad}</td>
+                <td style="padding:0.5rem 0.75rem; font-size:0.85rem; text-align:right; font-weight:600;">$${Number(i.subtotal || 0).toFixed(2)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    renderSelectorEstado();
+    document.getElementById('cargando').style.display  = 'none';
+    document.getElementById('contenido').style.display = 'block';
+    await cargarClientes();
+    inicializarBuscadorCliente();
+
+  } catch(e) {
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('error').style.display    = 'block';
+  }
+}
+
+function renderBadgeOrigen(origen) {
+  const cfg = ORIGEN_CONFIG[origen] || { icono: '❓', label: origen || 'Desconocido', bg: '#eee', color: '#444' };
+  document.getElementById('d-origen').innerHTML =
+    `<span style="display:inline-block; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.82rem; font-weight:700; background:${cfg.bg}; color:${cfg.color};">
+      ${cfg.icono} ${cfg.label}
+    </span>`;
+}
+
+// ── Render info de envío — fuente única de datos ──────────────────────────────
+function renderInfoEnvio(data) {
+  const cont = document.getElementById('info-envio-vista');
+
+  const campos = [
+    { label: 'Destinatario',      valor: data.envio_nombre },
+    { label: 'Teléfono',          valor: data.envio_telefono },
+    { label: 'Correo',            valor: data.envio_correo },
+    { label: 'Empresa',           valor: data.envio_empresa },
+    { label: 'Dirección',         valor: data.envio_direccion },
+    { label: 'Número interior',   valor: data.envio_numero_interior },
+    { label: 'Colonia',           valor: data.envio_colonia },
+    { label: 'Ciudad',            valor: data.envio_ciudad },
+    { label: 'Estado',            valor: data.envio_estado },
+    { label: 'C.P.',              valor: data.envio_cp },
+    { label: 'Referencia',        valor: data.envio_referencia },
+    { label: 'Notas',             valor: data.notas },
+  ];
+
+  const hayDatos = campos.some(c => c.valor);
+  if (!hayDatos) {
+    cont.innerHTML = '<div style="grid-column:1/-1; color:#999; font-size:0.9rem;">Sin información de envío. Haz clic en Editar para completar.</div>';
+    return;
+  }
+
+  cont.innerHTML = campos
+    .filter(c => c.valor)
+    .map(c => `<div>
+      <p style="font-size:0.8rem; color:#888; margin-bottom:0.15rem;">${c.label}</p>
+      <p style="font-size:0.9rem; font-weight:600; color:#222;">${c.valor}</p>
+    </div>`)
+    .join('');
+}
+
+function inicializarBuscadorCliente() {
+  const input = document.getElementById('edit-cliente-buscar');
+  const lista = document.getElementById('edit-cliente-lista');
+
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    if (!q) { lista.style.display = 'none'; return; }
+    const resultados = clientes.filter(c =>
+      (c.nombre || '').toLowerCase().includes(q) ||
+      (c.telefono || '').includes(q)
+    ).slice(0, 10);
+    if (resultados.length === 0) { lista.style.display = 'none'; return; }
+    lista.innerHTML = resultados.map(c => `
+      <div onmousedown="seleccionarClienteEdicion(${c.id})"
+        style="padding:0.6rem 0.75rem; cursor:pointer; border-bottom:1px solid #f0f0f0; font-size:0.9rem;">
+        <div style="font-weight:600;">${c.nombre}</div>
+        ${c.telefono ? `<div style="font-size:0.8rem; color:#888;">${c.telefono}</div>` : ''}
+      </div>`).join('');
+    lista.style.display = 'block';
+  });
+  input.addEventListener('blur', () => { setTimeout(() => { lista.style.display = 'none'; }, 150); });
+}
+
+window.seleccionarClienteEdicion = function(id) {
+  const c = clientes.find(cl => cl.id === id);
+  if (!c) return;
+  document.getElementById('edit-cliente-id').value     = id;
+  document.getElementById('edit-cliente-buscar').value = c.nombre;
+  document.getElementById('edit-cliente-lista').style.display = 'none';
+  const confirm = document.getElementById('edit-cliente-confirm');
+  confirm.style.display = 'block';
+  confirm.textContent   = '✓ ' + c.nombre + (c.telefono ? ' — ' + c.telefono : '');
+  if (!document.getElementById('edit-envio-nombre').value)    document.getElementById('edit-envio-nombre').value    = c.nombre       || '';
+  if (!document.getElementById('edit-envio-telefono').value)  document.getElementById('edit-envio-telefono').value  = c.telefono      || '';
+  if (!document.getElementById('edit-envio-ciudad').value)    document.getElementById('edit-envio-ciudad').value    = c.ciudad        || '';
+  if (!document.getElementById('edit-envio-estado').value)    document.getElementById('edit-envio-estado').value    = c.estado        || '';
+  if (!document.getElementById('edit-envio-cp').value)        document.getElementById('edit-envio-cp').value        = c.codigo_postal || '';
+  if (!document.getElementById('edit-envio-colonia').value)   document.getElementById('edit-envio-colonia').value   = c.colonia       || '';
+  if (!document.getElementById('edit-envio-direccion').value) document.getElementById('edit-envio-direccion').value = c.calle         || '';
+};
+
+// ── Abrir edición — precarga todos los campos envio_* ─────────────────────────
+window.abrirEdicion = function() {
+  const data = pedidoData;
+  document.getElementById('edit-cliente-buscar').value        = data.cliente_nombre         || '';
+  document.getElementById('edit-cliente-id').value            = data.cliente_id             || '';
+  document.getElementById('edit-envio-nombre').value          = data.envio_nombre           || '';
+  document.getElementById('edit-envio-telefono').value        = data.envio_telefono         || '';
+  document.getElementById('edit-envio-correo').value          = data.envio_correo           || '';
+  document.getElementById('edit-envio-empresa').value         = data.envio_empresa          || '';
+  document.getElementById('edit-envio-direccion').value       = data.envio_direccion        || '';
+  document.getElementById('edit-envio-numero-interior').value = data.envio_numero_interior  || '';
+  document.getElementById('edit-envio-colonia').value         = data.envio_colonia          || '';
+  document.getElementById('edit-envio-ciudad').value          = data.envio_ciudad           || '';
+  document.getElementById('edit-envio-estado').value          = data.envio_estado           || '';
+  document.getElementById('edit-envio-cp').value              = data.envio_cp               || '';
+  document.getElementById('edit-envio-referencia').value      = data.envio_referencia       || '';
+  document.getElementById('edit-metodo-pago').value           = data.metodo_pago            || '';
+  document.getElementById('edit-notas').value                 = data.notas                  || '';
+  document.getElementById('msg-edicion').style.display        = 'none';
+  document.getElementById('panel-edicion').style.display      = 'block';
+  document.getElementById('btn-editar-info').style.display    = 'none';
+};
+
+window.cancelarEdicion = function() {
+  document.getElementById('panel-edicion').style.display    = 'none';
+  document.getElementById('btn-editar-info').style.display  = 'inline-block';
+};
+
+window.guardarInfo = async function() {
+  const msgEl = document.getElementById('msg-edicion');
+  msgEl.style.display = 'none';
+  const clienteId = document.getElementById('edit-cliente-id').value;
+  const body = {
+    cliente_id:            clienteId ? Number(clienteId) : undefined,
+    envio_nombre:          document.getElementById('edit-envio-nombre').value.trim()          || null,
+    envio_telefono:        document.getElementById('edit-envio-telefono').value.trim()        || null,
+    envio_correo:          document.getElementById('edit-envio-correo').value.trim()          || null,
+    envio_empresa:         document.getElementById('edit-envio-empresa').value.trim()         || null,
+    envio_direccion:       document.getElementById('edit-envio-direccion').value.trim()       || null,
+    envio_numero_interior: document.getElementById('edit-envio-numero-interior').value.trim() || null,
+    envio_colonia:         document.getElementById('edit-envio-colonia').value.trim()         || null,
+    envio_ciudad:          document.getElementById('edit-envio-ciudad').value.trim()          || null,
+    envio_estado:          document.getElementById('edit-envio-estado').value.trim()          || null,
+    envio_cp:              document.getElementById('edit-envio-cp').value.trim()              || null,
+    envio_referencia:      document.getElementById('edit-envio-referencia').value.trim()      || null,
+    metodo_pago:           document.getElementById('edit-metodo-pago').value                  || null,
+    notas:                 document.getElementById('edit-notas').value.trim()                 || null,
+  };
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio + '/info', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (res.ok) {
+      pedidoData = { ...pedidoData, ...body, cliente_nombre: document.getElementById('edit-cliente-buscar').value };
+      document.getElementById('d-cliente').textContent = pedidoData.cliente_nombre || '--';
+      document.getElementById('d-metodo').textContent  = pedidoData.metodo_pago    || '--';
+      renderInfoEnvio(pedidoData);
+      msgEl.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msgEl.textContent   = '✓ Información actualizada correctamente.';
+      setTimeout(() => { msgEl.style.display = 'none'; cancelarEdicion(); }, 2000);
+    } else {
+      msgEl.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msgEl.textContent   = data.error || 'Error al guardar.';
+    }
+  } catch(e) {
+    msgEl.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msgEl.textContent   = 'Error de conexión.';
+  }
+};
+
+window.abrirModalNuevoCliente = function() {
+  document.getElementById('nc-nombre').value   = '';
+  document.getElementById('nc-telefono').value = '';
+  document.getElementById('nc-email').value    = '';
+  document.getElementById('nc-ciudad').value   = '';
+  document.getElementById('nc-estado').value   = '';
+  document.getElementById('msg-nuevo-cliente').style.display = 'none';
+  document.getElementById('btn-guardar-nc').disabled    = false;
+  document.getElementById('btn-guardar-nc').textContent = 'Crear cliente';
+  document.getElementById('modal-nuevo-cliente').style.display = 'flex';
+  setTimeout(() => document.getElementById('nc-nombre').focus(), 100);
+};
+
+window.cerrarModalNuevoCliente = function() {
+  document.getElementById('modal-nuevo-cliente').style.display = 'none';
+};
+
+window.guardarNuevoCliente = async function() {
+  const msg = document.getElementById('msg-nuevo-cliente');
+  const btn = document.getElementById('btn-guardar-nc');
+  msg.style.display = 'none';
+  const nombre = document.getElementById('nc-nombre').value.trim();
+  if (!nombre) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent   = 'El nombre es requerido.';
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  try {
+    const res = await apiFetch('/api/v1/clientes', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nombre,
+        telefono: document.getElementById('nc-telefono').value.trim() || null,
+        email:    document.getElementById('nc-email').value.trim()    || null,
+        ciudad:   document.getElementById('nc-ciudad').value.trim()   || null,
+        estado:   document.getElementById('nc-estado').value.trim()   || null,
+      })
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (res.ok) {
+      clientes.push({ id: data.id, nombre, telefono: document.getElementById('nc-telefono').value.trim() || null, ciudad: document.getElementById('nc-ciudad').value.trim() || null, activo: 1 });
+      cerrarModalNuevoCliente();
+      seleccionarClienteEdicion(data.id);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent   = data.error || 'Error al crear cliente.';
+      btn.disabled = false; btn.textContent = 'Crear cliente';
+    }
+  } catch(e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent   = 'Error de conexión.';
+    btn.disabled = false; btn.textContent = 'Crear cliente';
+  }
+};
+
+function renderBadgeEstado(estado) {
+  const c        = COLORES_ESTADO[estado] || { bg: '#eee', color: '#444' };
+  const etiqueta = ETIQUETAS_ESTADO[estado] || estado;
+  document.getElementById('d-estado').innerHTML =
+    `<span style="display:inline-block; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.85rem; font-weight:700; background:${c.bg}; color:${c.color};">${etiqueta}</span>`;
+}
+
+function renderSelectorEstado() {
+  const contenedor   = document.getElementById('selector-estado');
+  const transiciones = TRANSICIONES[estadoActual] || [];
+  if (transiciones.length === 0) {
+    contenedor.innerHTML = '<p style="color:#999; font-size:0.9rem;">Este pedido está en estado final y no puede cambiar.</p>';
+    return;
+  }
+  contenedor.innerHTML =
+    '<div style="display:flex; gap:0.5rem; flex-wrap:wrap;">' +
+    transiciones.map(estado => {
+      const c        = COLORES_ESTADO[estado] || { bg: '#eee', color: '#444' };
+      const etiqueta = ETIQUETAS_ESTADO[estado] || estado;
+      return `<button onclick="cambiarEstado('${estado}')"
+        style="padding:0.6rem 1.25rem; border:2px solid ${c.color}; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; background:white; color:${c.color}; transition:all 0.15s;"
+        onmouseover="this.style.background='${c.bg}'" onmouseout="this.style.background='white'">
+        → ${etiqueta}
+      </button>`;
+    }).join('') + '</div>';
+}
+
+window.cambiarEstado = async function(nuevoEstado) {
+  const msgEstado = document.getElementById('msg-estado');
+  msgEstado.style.display = 'none';
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio + '/estado', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado: nuevoEstado })
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (res.ok) {
+      estadoActual = nuevoEstado;
+      renderBadgeEstado(nuevoEstado);
+      renderSelectorEstado();
+      msgEstado.style.cssText = 'display:block; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msgEstado.textContent   = '✓ Estado actualizado a ' + (ETIQUETAS_ESTADO[nuevoEstado] || nuevoEstado);
+      setTimeout(() => { msgEstado.style.display = 'none'; }, 3000);
+    } else {
+      msgEstado.style.cssText = 'display:block; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msgEstado.textContent   = data.error || 'Error al cambiar estado.';
+    }
+  } catch(e) {
+    msgEstado.style.cssText = 'display:block; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msgEstado.textContent   = 'Error de conexión.';
+  }
+};
+
+window.enviarNotificacion = async function() {
+  const btn = document.getElementById('btn-enviar-correo');
+  const msgNotif = document.getElementById('msg-notificacion');
+  msgNotif.style.display = 'none';
+  btn.disabled = true;
+  const textoOriginal = btn.textContent;
+  btn.textContent = 'Enviando...';
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio + '/notificar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      msgNotif.style.cssText = 'display:block; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msgNotif.textContent   = '✓ Enviado correctamente (' + data.folio_notificacion + ') a ' + data.destinatario;
+    } else {
+      msgNotif.style.cssText = 'display:block; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msgNotif.textContent   = (data.error || 'Error al enviar la notificación.') + (data.detalle ? ' (' + data.detalle + ')' : '');
+    }
+  } catch(e) {
+    msgNotif.style.cssText = 'display:block; margin-top:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msgNotif.textContent   = 'Error de conexión.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+};
+</script>

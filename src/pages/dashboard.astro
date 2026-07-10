@@ -1,0 +1,431 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Centro de Control">
+
+  <!-- BARRA SUPERIOR -->
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; justify-content:space-between; margin-bottom:1.25rem;">
+    <h1 style="font-size:1.3rem; font-weight:700; color:#1a1a2e; margin:0;">Centro de Control Operativo</h1>
+    <span id="ultima-actualizacion" style="font-size:0.8rem; color:#999;"></span>
+  </div>
+
+  <!-- Toast global -->
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+
+  <!-- Layout principal: tarjetas KPI (izquierda) + alertas (derecha) -->
+  <div id="layout-dashboard" style="display:none; gap:1.5rem; align-items:flex-start; flex-wrap:wrap;">
+    <div id="contenido" style="flex:2; min-width:480px;"></div>
+    <div id="panel-alertas" style="flex:1; min-width:280px;"></div>
+  </div>
+
+  <!-- Panel de bandeja (se abre al hacer clic en una tarjeta) -->
+  <div id="panel-bandeja" style="display:none; margin-top:1.5rem;"></div>
+
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+// Intervalo de auto-refresh: 60 segundos.
+const INTERVALO_REFRESH_MS = 60000;
+
+// Definición de las 8 tarjetas: clave de resumen, título, formato y paleta.
+const TARJETAS = [
+  {
+    id: 'pedidos',
+    titulo: 'Pedidos en proceso',
+    valor: (r) => r.pedidos.en_proceso_count,
+    sub:   (r) => '$' + Number(r.pedidos.en_proceso_monto || 0).toFixed(2),
+    bg: '#cfe2ff', color: '#084298',
+  },
+  {
+    id: 'cobranza_vencida',
+    titulo: 'Cobranza vencida',
+    valor: (r) => r.cobranza.vencidos_count,
+    sub:   (r) => '$' + Number(r.cobranza.vencidos_monto || 0).toFixed(2),
+    bg: '#f8d7da', color: '#842029',
+  },
+  {
+    id: 'cobranza_por_vencer',
+    titulo: 'Cobranza por vencer',
+    valor: (r) => r.cobranza.por_vencer_count,
+    sub:   (r) => '$' + Number(r.cobranza.por_vencer_monto || 0).toFixed(2),
+    bg: '#ffe8cc', color: '#b45309',
+  },
+  {
+    id: 'credito',
+    titulo: 'Crédito disponible',
+    valor: (r) => '$' + Number(r.credito.disponible_total || 0).toFixed(2),
+    sub:   (r) => r.credito.clientes_con_credito + ' clientes con línea activa',
+    bg: '#d1e7dd', color: '#0a3622',
+    sinBandeja: true, // el endpoint no expone un listado de clientes por crédito
+  },
+  {
+    id: 'consignaciones',
+    titulo: 'Consignaciones abiertas',
+    valor: (r) => r.consignaciones.abiertas_count,
+    sub:   (r) => r.consignaciones.vencidas_count + ' vencidas',
+    bg: '#e2d9f3', color: '#432874',
+  },
+  {
+    id: 'devoluciones',
+    titulo: 'Devoluciones por autorizar',
+    valor: (r) => r.devoluciones.por_autorizar_count,
+    sub:   () => '',
+    bg: '#e9ecef', color: '#495057',
+  },
+  {
+    id: 'envios',
+    titulo: 'Envíos en tránsito',
+    valor: (r) => r.envios.en_transito_count,
+    sub:   () => '',
+    bg: '#cff4fc', color: '#055160',
+  },
+  {
+    id: 'comisiones',
+    titulo: 'Comisiones pendientes',
+    valor: (r) => r.comisiones.pendientes_count,
+    sub:   (r) => '$' + Number(r.comisiones.pendientes_monto || 0).toFixed(2),
+    bg: '#fff3cd', color: '#856404',
+  },
+];
+
+// Configuración de columnas por bandeja. La clave coincide exactamente con
+// las claves que ya entrega `bandejas` en el contrato del endpoint.
+const BANDEJAS_CONFIG = {
+  pedidos: {
+    key: 'pedidos_en_proceso',
+    columnas: [
+      { label: 'Folio',    render: r => r.folio },
+      { label: 'Cliente',  render: r => r.cliente_nombre || '--' },
+      { label: 'Total',    render: r => '$' + Number(r.total || 0).toFixed(2), align: 'right' },
+      { label: 'Estado',   render: r => r.estado_normalizado || r.estado },
+      { label: 'Fecha',    render: r => r.fecha ? r.fecha.slice(0, 10) : '--' },
+    ],
+    accion: r => `<a href="/pedido/detalle?folio=${r.folio}" style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border-radius:5px; font-size:0.78rem; font-weight:600; text-decoration:none;">Ver</a>`,
+  },
+  cobranza_vencida: {
+    key: 'cobranza_vencida',
+    columnas: [
+      { label: 'Cliente',    render: r => r.cliente_nombre || '--' },
+      { label: 'Concepto',   render: r => r.concepto || '--' },
+      { label: 'Monto',      render: r => '$' + Number(r.monto_pendiente || 0).toFixed(2), align: 'right' },
+      { label: 'Vencimiento',render: r => r.fecha_vencimiento || '--' },
+    ],
+    accion: () => `<button disabled title="Detalle de cobranza — próximamente" style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">Ver</button>`,
+  },
+  cobranza_por_vencer: {
+    key: 'cobranza_por_vencer',
+    columnas: [
+      { label: 'Cliente',    render: r => r.cliente_nombre || '--' },
+      { label: 'Concepto',   render: r => r.concepto || '--' },
+      { label: 'Monto',      render: r => '$' + Number(r.monto_pendiente || 0).toFixed(2), align: 'right' },
+      { label: 'Vencimiento',render: r => r.fecha_vencimiento || '--' },
+    ],
+    accion: () => `<button disabled title="Detalle de cobranza — próximamente" style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">Ver</button>`,
+  },
+  consignaciones: {
+    key: 'consignaciones_abiertas',
+    columnas: [
+      { label: 'Folio',      render: r => r.folio },
+      { label: 'Cliente',    render: r => r.cliente_nombre || '--' },
+      { label: 'Estado',     render: r => r.estado },
+      { label: 'Consignado', render: r => '$' + Number(r.total_consignado || 0).toFixed(2), align: 'right' },
+      { label: 'Liquidado',  render: r => '$' + Number(r.total_liquidado || 0).toFixed(2), align: 'right' },
+      { label: 'Vencimiento',render: r => r.fecha_vencimiento || '--' },
+    ],
+    accion: () => `<button disabled title="Detalle de consignación — próximamente" style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">Ver</button>`,
+  },
+  devoluciones: {
+    key: 'devoluciones_por_autorizar',
+    columnas: [
+      { label: 'Folio',   render: r => r.folio },
+      { label: 'Cliente', render: r => r.cliente_nombre || '--' },
+      { label: 'Motivo',  render: r => r.motivo || '--' },
+      { label: 'Total',   render: r => '$' + Number(r.total_devuelto || 0).toFixed(2), align: 'right' },
+      { label: 'Fecha',   render: r => r.created_at ? r.created_at.slice(0, 10) : '--' },
+    ],
+    accion: () => `<button disabled title="Detalle de devolución — próximamente" style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">Ver</button>`,
+  },
+  envios: {
+    key: 'envios_en_transito',
+    columnas: [
+      { label: 'Folio',      render: r => r.folio },
+      { label: 'Paquetería', render: r => r.paqueteria || '--' },
+      { label: 'Guía',       render: r => r.numero_guia || '--' },
+      { label: 'Estado',     render: r => r.estado },
+      { label: 'Envío',      render: r => r.fecha_envio || '--' },
+    ],
+    accion: () => `<button disabled title="Detalle de envío — próximamente" style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">Ver</button>`,
+  },
+  comisiones: {
+    key: 'comisiones_pendientes',
+    columnas: [
+      { label: 'Vendedor', render: r => r.vendedor_nombre || '--' },
+      { label: 'Pedido',   render: r => '#' + r.pedido_id },
+      { label: 'Monto',    render: r => '$' + Number(r.monto_comision || 0).toFixed(2), align: 'right' },
+      { label: 'Estado',   render: r => r.estado },
+      { label: 'Devengada',render: r => r.fecha_devengada ? r.fecha_devengada.slice(0, 10) : '--' },
+    ],
+    accion: () => `<button disabled title="Detalle de comisión — próximamente" style="padding:0.3rem 0.65rem; background:#f0f0f0; color:#aaa; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:not-allowed;">Ver</button>`,
+  },
+};
+
+// Estilos por prioridad de alerta. Coinciden exactamente con los tres
+// valores que ya emite construirAlertas() en dashboard.js del backend
+// (CRITICA, ALTA, MEDIA) — no se introduce ninguna prioridad nueva.
+const ALERTA_ESTILOS = {
+  CRITICA: { emoji: '🔴', bg: '#f8d7da', color: '#842029', label: 'Crítica' },
+  ALTA:    { emoji: '🟠', bg: '#ffe8cc', color: '#b45309', label: 'Alta' },
+  MEDIA:   { emoji: '🟡', bg: '#fff3cd', color: '#856404', label: 'Media' },
+};
+
+// Estado en memoria: última respuesta cargada y tarjeta abierta actualmente.
+let ultimaData = null;
+let tarjetaAbierta = null;
+let refreshTimer = null;
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+// ── Render de una tarjeta individual ─────────────────────────────────────────
+function renderTarjeta(t, resumen) {
+  let valor, sub;
+  try {
+    valor = t.valor(resumen);
+    sub   = t.sub(resumen);
+  } catch (e) {
+    valor = '--';
+    sub   = '';
+  }
+  const clickeable = !t.sinBandeja;
+  return `
+    <div
+      id="tarjeta-${t.id}"
+      onclick="${clickeable ? `abrirBandeja('${t.id}')` : ''}"
+      style="background:white; border-radius:8px; padding:1.1rem 1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); border-left:4px solid ${t.color}; ${clickeable ? 'cursor:pointer;' : ''} transition:box-shadow 0.15s;"
+      ${clickeable ? `onmouseover="this.style.boxShadow='0 2px 10px rgba(0,0,0,0.15)'" onmouseout="this.style.boxShadow='0 1px 4px rgba(0,0,0,0.08)'"` : ''}
+    >
+      <div style="font-size:0.8rem; font-weight:600; color:#888; margin-bottom:0.4rem;">${t.titulo}</div>
+      <div style="font-size:1.6rem; font-weight:700; color:${t.color};">${valor}</div>
+      ${sub ? `<div style="font-size:0.78rem; color:#999; margin-top:0.25rem;">${sub}</div>` : ''}
+    </div>`;
+}
+
+// ── Render del panel de alertas ───────────────────────────────────────────────
+function renderAlertas(alertas) {
+  const panel = document.getElementById('panel-alertas');
+  if (!panel) return;
+
+  if (!alertas || alertas.length === 0) {
+    panel.innerHTML = `
+      <div style="background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h2 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin:0 0 0.75rem 0;">Alertas</h2>
+        <div style="text-align:center; padding:1.5rem 0.5rem; color:#999;">
+          <div style="font-size:1.8rem; margin-bottom:0.4rem;">✅</div>
+          <div style="font-size:0.85rem;">Sin alertas activas.</div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  panel.innerHTML = `
+    <div style="background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h2 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin:0 0 0.75rem 0;">Alertas (${alertas.length})</h2>
+      <div style="display:flex; flex-direction:column; gap:0.6rem;">
+        ${alertas.map(a => {
+          const est = ALERTA_ESTILOS[a.prioridad] || { emoji: '⚪', bg: '#e9ecef', color: '#495057', label: a.prioridad };
+          return `
+            <div style="background:${est.bg}; border-radius:6px; padding:0.7rem 0.85rem; border-left:3px solid ${est.color};">
+              <div style="display:flex; align-items:flex-start; gap:0.4rem;">
+                <span style="font-size:0.9rem; line-height:1.2;">${est.emoji}</span>
+                <div style="flex:1; min-width:0;">
+                  <div style="font-size:0.82rem; font-weight:700; color:${est.color};">${a.titulo}</div>
+                  <div style="font-size:0.78rem; color:#555; margin-top:0.15rem;">${a.descripcion}</div>
+                </div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+// ── Render del contenido de una bandeja abierta (reutilizado por clic y refresh) ──
+function renderBandejaPanel(tarjetaId) {
+  const panel = document.getElementById('panel-bandeja');
+  if (!panel || !ultimaData) return;
+
+  const config = BANDEJAS_CONFIG[tarjetaId];
+  const tarjeta = TARJETAS.find(t => t.id === tarjetaId);
+  if (!config || !tarjeta) return;
+
+  const filas = ultimaData.bandejas[config.key] || [];
+
+  if (filas.length === 0) {
+    panel.innerHTML = `
+      <div style="background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+          <h2 style="font-size:1rem; font-weight:700; color:#1a1a2e; margin:0;">${tarjeta.titulo}</h2>
+          <button onclick="cerrarBandeja()" style="background:none; border:none; font-size:1.1rem; cursor:pointer; color:#999;">✕</button>
+        </div>
+        <div style="color:#999; padding:1rem 0;">Sin registros.</div>
+      </div>`;
+    return;
+  }
+
+  panel.innerHTML = `
+    <div style="background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h2 style="font-size:1rem; font-weight:700; color:#1a1a2e; margin:0;">${tarjeta.titulo} (${filas.length})</h2>
+        <button onclick="cerrarBandeja()" style="background:none; border:none; font-size:1.1rem; cursor:pointer; color:#999;">✕</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; min-width:600px;">
+          <thead>
+            <tr>
+              ${config.columnas.map(c => `<th style="background:#1a1a2e; color:white; padding:0.6rem 0.85rem; text-align:${c.align || 'left'}; font-size:0.8rem;">${c.label}</th>`).join('')}
+              <th style="background:#1a1a2e; color:white; padding:0.6rem 0.85rem; text-align:left; font-size:0.8rem;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filas.map(r => `
+              <tr style="border-bottom:1px solid #eee;">
+                ${config.columnas.map(c => `<td style="padding:0.6rem 0.85rem; font-size:0.85rem; text-align:${c.align || 'left'};">${c.render(r)}</td>`).join('')}
+                <td style="padding:0.6rem 0.85rem;">${config.accion(r)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Abrir/cerrar bandeja al hacer clic en una tarjeta ────────────────────────
+window.abrirBandeja = function(tarjetaId) {
+  const panel = document.getElementById('panel-bandeja');
+  if (!panel || !ultimaData) return;
+
+  if (tarjetaAbierta === tarjetaId) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    tarjetaAbierta = null;
+    return;
+  }
+
+  panel.style.display = 'block';
+  tarjetaAbierta = tarjetaId;
+  renderBandejaPanel(tarjetaId);
+};
+
+window.cerrarBandeja = function() {
+  const panel = document.getElementById('panel-bandeja');
+  if (panel) { panel.style.display = 'none'; panel.innerHTML = ''; }
+  tarjetaAbierta = null;
+};
+
+// ── Pintar tarjetas + alertas a partir de una respuesta ya cargada ───────────
+// Compartido entre la carga inicial y el auto-refresh silencioso, para no
+// duplicar la lógica de render.
+function pintarDashboard(data) {
+  const contenido = document.getElementById('contenido');
+
+  contenido.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem;">
+      ${TARJETAS.map(t => renderTarjeta(t, data.resumen)).join('')}
+    </div>
+  `;
+
+  renderAlertas(data.alertas);
+
+  // Si había una bandeja abierta, se refresca con los datos nuevos sin
+  // cerrarla (evita que el usuario pierda su lugar durante el auto-refresh).
+  if (tarjetaAbierta) {
+    renderBandejaPanel(tarjetaAbierta);
+  }
+
+  const ts = document.getElementById('ultima-actualizacion');
+  if (ts && data.generated_at) {
+    const fecha = new Date(data.generated_at);
+    ts.textContent = 'Actualizado: ' + fecha.toLocaleTimeString();
+  }
+}
+
+// ── Carga inicial (con pantalla de "Cargando...") ────────────────────────────
+async function cargarDashboard() {
+  const estadoEl = document.getElementById('estado');
+  const layout   = document.getElementById('layout-dashboard');
+
+  estadoEl.style.display = 'block';
+  estadoEl.textContent   = 'Cargando...';
+  layout.style.display   = 'none';
+
+  try {
+    const res = await apiFetch('/api/v1/dashboard');
+    if (!res) return;
+
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      estadoEl.textContent = 'Error al cargar el dashboard: ' + (data.error || 'desconocido');
+      return;
+    }
+
+    ultimaData = data;
+    estadoEl.style.display = 'none';
+    layout.style.display   = 'flex';
+    pintarDashboard(data);
+
+    // Arranca el auto-refresh solo después de una carga inicial exitosa,
+    // y solo una vez (evita duplicar el intervalo si esta función se
+    // volviera a llamar en el futuro).
+    if (!refreshTimer) {
+      refreshTimer = setInterval(actualizarSilencioso, INTERVALO_REFRESH_MS);
+    }
+
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar el dashboard.';
+  }
+}
+
+// ── Auto-refresh silencioso cada 60s: actualiza solo los datos, sin tocar
+// el estado de carga de pantalla completa ni interrumpir al usuario ────────
+async function actualizarSilencioso() {
+  try {
+    const res = await apiFetch('/api/v1/dashboard');
+    if (!res) return; // apiFetch ya maneja 401 (ej. sesión expirada)
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      mostrarToast('No se pudo actualizar el dashboard', 'error');
+      return;
+    }
+
+    ultimaData = data;
+    pintarDashboard(data);
+
+  } catch (e) {
+    // Falla de red silenciosa: no interrumpe al usuario con un error
+    // bloqueante, ya que los datos previos siguen siendo válidos en pantalla.
+    mostrarToast('No se pudo actualizar el dashboard', 'error');
+  }
+}
+
+// ── Carga inicial ─────────────────────────────────────────────────────────────
+cargarDashboard();
+</script>

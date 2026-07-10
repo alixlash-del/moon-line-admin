@@ -1,0 +1,468 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Comisiones">
+  <div style="margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Comisiones</h2>
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-bottom:1.25rem;">
+    <div style="flex:1; min-width:220px;">
+      <input id="buscador" type="text" placeholder="🔍 Buscar por vendedor o pedido..."
+        style="width:100%; padding:0.55rem 0.9rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; outline:none;" />
+    </div>
+    <select id="filtro-estado" style="padding:0.55rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; background:white; cursor:pointer;">
+      <option value="">Estado: Todos</option>
+      <option value="DEVENGADA">Devengada</option>
+      <option value="APROBADA">Aprobada</option>
+      <option value="PAGADA">Pagada</option>
+      <option value="CANCELADA">Cancelada</option>
+    </select>
+  </div>
+
+  <div id="toast" style="display:none; position:fixed; bottom:1.5rem; right:1.5rem; padding:0.75rem 1.25rem; border-radius:8px; font-size:0.9rem; font-weight:600; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.15); transition:opacity 0.3s;"></div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+  <div id="panel-detalle" style="display:none; margin-top:1.5rem;"></div>
+
+  <!-- SECCIÓN 2: COBROS SIN COMISIÓN GENERADA -->
+  <div style="margin-top:2.5rem; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Cobros sin comisión generada</h2>
+    <p style="font-size:0.82rem; color:#888; margin-top:0.25rem;">Documentos de cobranza con dinero ya recibido (parcial o total) para los que aún no se ha calculado la comisión del vendedor.</p>
+  </div>
+  <div id="estado-pendientes" style="text-align:center; padding:2rem; color:#999;">Cargando...</div>
+  <div id="contenido-pendientes" style="display:none;"></div>
+</Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+const COLORES_ESTADO = {
+  DEVENGADA: { bg: '#fff3cd', color: '#856404' },
+  APROBADA:  { bg: '#cfe2ff', color: '#084298' },
+  PAGADA:    { bg: '#d1e7dd', color: '#0a3622' },
+  CANCELADA: { bg: '#f8d7da', color: '#842029' },
+};
+
+const ETIQUETAS_ESTADO = {
+  DEVENGADA: 'Devengada',
+  APROBADA:  'Aprobada',
+  PAGADA:    'Pagada',
+  CANCELADA: 'Cancelada',
+};
+
+let todasLasComisiones = [];
+let idAbierto = null;
+let toastTimer = null;
+
+function mostrarToast(mensaje, tipo = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = mensaje;
+  el.style.background = tipo === 'ok' ? '#0a3622' : '#842029';
+  el.style.color       = 'white';
+  el.style.display     = 'block';
+  el.style.opacity     = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => { el.style.display = 'none'; }, 300); }, 3000);
+}
+
+function normalizar(texto) {
+  return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function filtrarPorTexto(items, q) {
+  if (!q.trim()) return items;
+  const nq = normalizar(q);
+  return items.filter(c => normalizar(c.vendedor_nombre).includes(nq) || normalizar(c.pedido_folio).includes(nq));
+}
+
+function formatFecha(f) {
+  if (!f) return '--';
+  const d = new Date(f);
+  if (isNaN(d.getTime())) return f;
+  return d.toLocaleString('es-MX', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+async function cargarComisiones() {
+  const estadoEl  = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+
+  try {
+    const estadoFiltro = document.getElementById('filtro-estado').value;
+    const url = estadoFiltro ? '/api/v1/comisiones?estado=' + encodeURIComponent(estadoFiltro) : '/api/v1/comisiones';
+    const res = await apiFetch(url);
+    if (!res) return;
+    todasLasComisiones = await res.json();
+
+    if (!Array.isArray(todasLasComisiones) || todasLasComisiones.length === 0) {
+      estadoEl.textContent = 'No hay comisiones registradas.';
+      return;
+    }
+
+    estadoEl.style.display  = 'none';
+    contenido.style.display = 'block';
+    renderTabla(todasLasComisiones);
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar comisiones.';
+  }
+}
+
+function renderTabla(items) {
+  const contenido = document.getElementById('contenido');
+  if (items.length === 0) {
+    contenido.innerHTML = '<div style="text-align:center; padding:2rem; color:#888; font-size:0.9rem;">Sin resultados para ese criterio.</div>';
+    return;
+  }
+
+  contenido.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:820px;">
+        <thead><tr>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Vendedor</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Pedido</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Monto base</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">%</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Comisión</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+        </tr></thead>
+        <tbody>
+          ${items.map(c => {
+            const est = COLORES_ESTADO[c.estado] || { bg: '#e9ecef', color: '#495057' };
+            const etiqueta = ETIQUETAS_ESTADO[c.estado] || c.estado;
+            return `
+              <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${c.vendedor_nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${c.pedido_folio || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right;">$${Number(c.monto_base || 0).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right;">${Number(c.porcentaje || 0).toFixed(1)}%</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:700;">$${Number(c.monto_comision || 0).toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem;">
+                  <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">${etiqueta}</span>
+                </td>
+                <td style="padding:0.75rem 1rem;">
+                  <button onclick="toggleDetalle(${c.id})" style="padding:0.3rem 0.65rem; background:#1a1a2e; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">Ver</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+window.toggleDetalle = async function(id) {
+  const panel = document.getElementById('panel-detalle');
+  if (idAbierto === id) {
+    panel.style.display = 'none'; panel.innerHTML = ''; idAbierto = null; return;
+  }
+  panel.style.display = 'block';
+  panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; text-align:center; color:#999;">Cargando detalle...</div>';
+  idAbierto = id;
+  await renderDetalle(id);
+};
+
+async function renderDetalle(id) {
+  const panel = document.getElementById('panel-detalle');
+  try {
+    const res = await apiFetch('/api/v1/comisiones/' + id);
+    if (!res) return;
+    const c = await res.json();
+    if (c.error) { panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; color:#842029;">' + c.error + '</div>'; return; }
+
+    const est = COLORES_ESTADO[c.estado] || { bg: '#e9ecef', color: '#495057' };
+    const etiqueta = ETIQUETAS_ESTADO[c.estado] || c.estado;
+
+    const puedeAprobar  = c.estado === 'DEVENGADA';
+    const puedePagar    = c.estado === 'APROBADA';
+    const puedeCancelar = c.estado !== 'PAGADA' && c.estado !== 'CANCELADA';
+
+    panel.innerHTML = `
+      <div style="background:white; border-radius:8px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h3 style="font-size:1rem; font-weight:700; color:#1a1a2e; margin:0;">
+            ${c.vendedor_nombre || '--'} <span style="color:#999; font-weight:400; font-size:0.85rem;">(${c.vendedor_codigo || '--'})</span>
+            <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.7rem; font-weight:700; margin-left:0.5rem;">${etiqueta}</span>
+          </h3>
+          <button onclick="toggleDetalle(${id})" style="background:none; border:none; font-size:1.1rem; cursor:pointer; color:#999;">✕</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#1a1a2e;">${c.pedido_folio || '--'}</div>
+            <div style="font-size:0.72rem; color:#888;">Pedido</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#1a1a2e;">$${Number(c.monto_base || 0).toFixed(2)}</div>
+            <div style="font-size:0.72rem; color:#888;">Monto base</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#1a1a2e;">${Number(c.porcentaje || 0).toFixed(1)}%</div>
+            <div style="font-size:0.72rem; color:#888;">Porcentaje</div>
+          </div>
+          <div style="text-align:center; padding:0.75rem; background:#f8f9fa; border-radius:8px;">
+            <div style="font-size:1.1rem; font-weight:800; color:#0a3622;">$${Number(c.monto_comision || 0).toFixed(2)}</div>
+            <div style="font-size:0.72rem; color:#888;">Comisión</div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:0.75rem; margin-bottom:1.5rem; font-size:0.82rem; color:#666;">
+          <div><strong style="color:#444;">Devengada:</strong> ${formatFecha(c.fecha_devengada)}</div>
+          ${c.fecha_aprobada ? `<div><strong style="color:#444;">Aprobada:</strong> ${formatFecha(c.fecha_aprobada)}</div>` : ''}
+          ${c.fecha_pagada ? `<div><strong style="color:#444;">Pagada:</strong> ${formatFecha(c.fecha_pagada)}</div>` : ''}
+          <div><strong style="color:#444;">Actualizada:</strong> ${formatFecha(c.updated_at)}</div>
+        </div>
+
+        ${(c.pagos && c.pagos.length > 0) ? `
+          <div style="font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin:1rem 0 0.5rem; padding-bottom:0.5rem; border-bottom:1px solid #eee;">
+            Pagos registrados
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:1rem;">
+            <thead><tr>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Fecha</th>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Monto</th>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Método</th>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Referencia</th>
+            </tr></thead>
+            <tbody>
+              ${c.pagos.map(pg => `
+                <tr style="border-bottom:1px solid #f0f0f0;">
+                  <td style="padding:0.5rem 0.75rem; color:#666;">${formatFecha(pg.created_at)}</td>
+                  <td style="padding:0.5rem 0.75rem; text-align:right; font-weight:700;">$${Number(pg.monto_pagado || 0).toFixed(2)}</td>
+                  <td style="padding:0.5rem 0.75rem;">${pg.metodo || '--'}</td>
+                  <td style="padding:0.5rem 0.75rem; color:#666;">${pg.referencia || '--'}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        ` : ''}
+
+        ${(c.ajustes && c.ajustes.length > 0) ? `
+          <div style="font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin:1rem 0 0.5rem; padding-bottom:0.5rem; border-bottom:1px solid #eee;">
+            Ajustes
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:1.5rem;">
+            <thead><tr>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Fecha</th>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Tipo</th>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:right; font-size:0.75rem; color:#888;">Monto</th>
+              <th style="background:#f8f9fa; padding:0.5rem 0.75rem; text-align:left; font-size:0.75rem; color:#888;">Motivo</th>
+            </tr></thead>
+            <tbody>
+              ${c.ajustes.map(aj => `
+                <tr style="border-bottom:1px solid #f0f0f0;">
+                  <td style="padding:0.5rem 0.75rem; color:#666;">${formatFecha(aj.created_at)}</td>
+                  <td style="padding:0.5rem 0.75rem; font-weight:600;">${aj.tipo || '--'}</td>
+                  <td style="padding:0.5rem 0.75rem; text-align:right;">$${Number(aj.monto || 0).toFixed(2)}</td>
+                  <td style="padding:0.5rem 0.75rem; color:#666;">${aj.motivo || '--'}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        ` : ''}
+
+        ${puedePagar ? `
+          <div style="background:#f8f9fa; border-radius:8px; padding:1rem; margin-bottom:1rem;">
+            <p style="font-size:0.85rem; font-weight:700; color:#1a1a2e; margin-bottom:0.75rem;">Registrar pago</p>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+              <input id="com-metodo" type="text" placeholder="Método de pago *"
+                style="flex:1; min-width:140px; padding:0.5rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem;" />
+              <input id="com-referencia" type="text" placeholder="Referencia (opcional)"
+                style="flex:1; min-width:140px; padding:0.5rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem;" />
+            </div>
+            <input id="com-notas" type="text" placeholder="Notas (opcional)"
+              style="width:100%; padding:0.5rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; box-sizing:border-box; margin-bottom:0.75rem;" />
+            <button onclick="accionComision(${id},'pagar')" style="padding:0.5rem 1rem; background:#0a3622; color:white; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">💰 Registrar pago</button>
+          </div>
+        ` : ''}
+
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; border-top:1px solid #eee; padding-top:1rem;">
+          ${puedeAprobar  ? `<button onclick="accionComision(${id},'aprobar')" style="padding:0.5rem 1rem; background:#084298; color:white; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">✓ Aprobar</button>` : ''}
+          ${puedeCancelar ? `<button onclick="accionComision(${id},'cancelar')" style="padding:0.5rem 1rem; background:#f8d7da; color:#842029; border:none; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">Cancelar comisión</button>` : ''}
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    panel.innerHTML = '<div style="background:white; border-radius:8px; padding:1.5rem; color:#842029;">Error al cargar el detalle.</div>';
+  }
+}
+
+window.accionComision = async function(id, accion) {
+  let body = undefined;
+  let opciones = { method: 'PATCH' };
+
+  if (accion === 'pagar') {
+    const metodo     = document.getElementById('com-metodo').value.trim();
+    const referencia = document.getElementById('com-referencia').value.trim();
+    const notas      = document.getElementById('com-notas').value.trim();
+
+    if (!metodo) {
+      mostrarToast('El método de pago es requerido', 'error');
+      return;
+    }
+    if (!confirm('¿Registrar el pago de esta comisión?')) return;
+
+    body = { metodo, referencia: referencia || undefined, notas: notas || undefined };
+  } else {
+    const confirmaciones = {
+      aprobar:  '¿Aprobar esta comisión?',
+      cancelar: '¿Cancelar esta comisión?',
+    };
+    if (!confirm(confirmaciones[accion])) return;
+  }
+
+  if (body) {
+    opciones.headers = { 'Content-Type': 'application/json' };
+    opciones.body = JSON.stringify(body);
+  }
+
+  try {
+    const res = await apiFetch('/api/v1/comisiones/' + id + '/' + accion, opciones);
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      let msg = '✓ Comisión actualizada.';
+      if (accion === 'aprobar')  msg = '✓ Comisión aprobada.';
+      if (accion === 'pagar')    msg = '✓ Pago registrado — comisión marcada como PAGADA.';
+      if (accion === 'cancelar') msg = '✓ Comisión cancelada.';
+      mostrarToast(msg);
+      await cargarComisiones();
+      await renderDetalle(id);
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo completar la acción'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+document.getElementById('filtro-estado').addEventListener('change', cargarComisiones);
+
+let debounceBusqueda = null;
+document.getElementById('buscador').addEventListener('input', (e) => {
+  clearTimeout(debounceBusqueda);
+  debounceBusqueda = setTimeout(() => {
+    renderTabla(filtrarPorTexto(todasLasComisiones, e.target.value));
+  }, 200);
+});
+
+// ── SECCIÓN 2: Cobros sin comisión generada ─────────────────────────────────
+
+const COLORES_ESTADO_COBRANZA = {
+  PENDIENTE: { bg: '#e9ecef', color: '#495057' },
+  PARCIAL:   { bg: '#ffe8cc', color: '#b45309' },
+  PAGADO:    { bg: '#d1e7dd', color: '#0a3622' },
+  CANCELADO: { bg: '#f8d7da', color: '#842029' },
+};
+
+async function cargarCobrosPendientes() {
+  const estadoEl  = document.getElementById('estado-pendientes');
+  const contenido = document.getElementById('contenido-pendientes');
+  estadoEl.style.display  = 'block';
+  estadoEl.textContent    = 'Cargando...';
+  contenido.style.display = 'none';
+
+  try {
+    const [resCobranza, resComisiones] = await Promise.all([
+      apiFetch('/api/v1/cobranza'),
+      apiFetch('/api/v1/comisiones'),
+    ]);
+    if (!resCobranza || !resComisiones) return;
+
+    const todaLaCobranza    = await resCobranza.json();
+    const todasComisionesRaw = await resComisiones.json();
+
+    const paresConComision = new Set(
+      (Array.isArray(todasComisionesRaw) ? todasComisionesRaw : [])
+        .map(c => c.pedido_id + '-' + c.cobranza_id)
+    );
+
+    const pendientes = (Array.isArray(todaLaCobranza) ? todaLaCobranza : []).filter(doc =>
+      (doc.estado === 'PARCIAL' || doc.estado === 'PAGADO') &&
+      doc.pedido_id &&
+      !paresConComision.has(doc.pedido_id + '-' + doc.id)
+    );
+
+    if (pendientes.length === 0) {
+      estadoEl.textContent = 'No hay cobros sin comisión generada.';
+      return;
+    }
+
+    estadoEl.style.display  = 'none';
+    contenido.style.display = 'block';
+    renderTablaPendientes(pendientes);
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar cobros sin comisión.';
+  }
+}
+
+function renderTablaPendientes(items) {
+  const contenido = document.getElementById('contenido-pendientes');
+
+  contenido.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08); min-width:780px;">
+        <thead><tr>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Cliente</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Pedido</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Concepto</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.85rem;">Cobrado</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acciones</th>
+        </tr></thead>
+        <tbody>
+          ${items.map(doc => {
+            const montoCobrado = Number(doc.monto_original || 0) - Number(doc.monto_pendiente || 0);
+            const est = COLORES_ESTADO_COBRANZA[doc.estado] || { bg: '#e9ecef', color: '#495057' };
+            return `
+              <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${doc.cliente_nombre || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${doc.pedido_folio || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.85rem;">${doc.concepto || '--'}</td>
+                <td style="padding:0.75rem 1rem; font-size:0.9rem; text-align:right; font-weight:600;">$${montoCobrado.toFixed(2)}</td>
+                <td style="padding:0.75rem 1rem;">
+                  <span style="background:${est.bg}; color:${est.color}; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700;">${doc.estado}</span>
+                </td>
+                <td style="padding:0.75rem 1rem;">
+                  <button onclick="calcularComision(${doc.pedido_id}, ${doc.id}, ${montoCobrado})" style="padding:0.35rem 0.75rem; background:#0a3622; color:white; border:none; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer;">Calcular comisión</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+window.calcularComision = async function(pedidoId, cobranzaId, montoCobrado) {
+  if (!confirm('¿Calcular comisión sobre $' + montoCobrado.toFixed(2) + ' cobrados para este pedido?')) return;
+
+  try {
+    const res = await apiFetch('/api/v1/comisiones/calcular', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pedido_id: pedidoId, cobranza_id: cobranzaId, monto_cobrado: montoCobrado })
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      mostrarToast('✓ Comisión calculada: $' + Number(data.monto_comision).toFixed(2) + ' para ' + (data.vendedor_id ? 'el vendedor asignado' : ''));
+      await cargarComisiones();
+      await cargarCobrosPendientes();
+    } else {
+      mostrarToast('Error: ' + (data.error || 'No se pudo calcular la comisión'), 'error');
+    }
+  } catch (e) {
+    mostrarToast('Error de conexión', 'error');
+  }
+};
+
+cargarComisiones();
+cargarCobrosPendientes();
+</script>

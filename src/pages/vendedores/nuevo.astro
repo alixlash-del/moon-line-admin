@@ -1,0 +1,130 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Nuevo vendedor">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Nuevo vendedor</h2>
+    <a href="/vendedores" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+  </div>
+
+  <div style="max-width:700px;">
+
+    <!-- Banner de confirmación tras crear (sin redirigir) -->
+    <div id="banner-exito" style="display:none; background:#d1e7dd; border:1px solid #a3cfbb; border-radius:8px; padding:1.5rem; text-align:center;">
+      <div style="font-size:1.5rem; margin-bottom:0.5rem;">✅</div>
+      <div id="banner-mensaje" style="font-size:1rem; font-weight:700; color:#0a3622; margin-bottom:1rem;"></div>
+      <div style="display:flex; gap:0.75rem; justify-content:center;">
+        <a href="/vendedores" style="padding:0.5rem 1.25rem; border-radius:6px; font-size:0.85rem; font-weight:600; text-decoration:none; color:#1a1a2e; background:white; border:1px solid #ddd;">Ir al listado</a>
+        <button onclick="location.reload()" style="padding:0.5rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; background:#1a1a2e; color:white;">Crear otro vendedor</button>
+      </div>
+    </div>
+
+    <div id="form-wrap">
+
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <div id="msg-global" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+
+        <div style="margin-bottom:1.25rem;">
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+          <input id="nombre" type="text" placeholder="Ej. Juan Pérez, Ventas Web, Mercado Libre..."
+            style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.25rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Teléfono</label>
+            <input id="telefono" type="text" placeholder="Ej. 3312345678" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Correo</label>
+            <input id="correo" type="email" placeholder="Ej. juan@moonline.com" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.25rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Zona</label>
+            <input id="zona" type="text" placeholder="Ej. Guadalajara" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Comisión por defecto (%)</label>
+            <input id="comision_default" type="number" min="0" step="0.01" value="0" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:1.25rem;">
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Fecha de ingreso</label>
+          <input id="fecha_ingreso" type="date" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+        </div>
+
+        <div style="margin-bottom:1.5rem;">
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Notas</label>
+          <textarea id="notas" rows="2" placeholder="Observaciones..." style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; resize:vertical;"></textarea>
+        </div>
+
+        <button id="btn-guardar" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; width:100%;">
+          Crear vendedor
+        </button>
+      </div>
+
+    </div>
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+document.getElementById('btn-guardar').addEventListener('click', async () => {
+  const msg = document.getElementById('msg-global');
+  const btn = document.getElementById('btn-guardar');
+
+  const nombre = document.getElementById('nombre').value.trim();
+
+  if (!nombre) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'El nombre es requerido.';
+    document.getElementById('nombre').focus();
+    return;
+  }
+
+  const body = {
+    nombre,
+    telefono: document.getElementById('telefono').value.trim() || null,
+    correo: document.getElementById('correo').value.trim() || null,
+    zona: document.getElementById('zona').value.trim() || null,
+    comision_default: Number(document.getElementById('comision_default').value) || 0,
+    fecha_ingreso: document.getElementById('fecha_ingreso').value || null,
+    notas: document.getElementById('notas').value.trim() || null,
+  };
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    const res = await apiFetch('/api/v1/vendedores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      document.getElementById('form-wrap').style.display = 'none';
+      document.getElementById('banner-mensaje').textContent = 'Vendedor ' + data.codigo + ' creado correctamente.';
+      document.getElementById('banner-exito').style.display = 'block';
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error al guardar.';
+      btn.disabled    = false;
+      btn.textContent = 'Crear vendedor';
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexión.';
+    btn.disabled    = false;
+    btn.textContent = 'Crear vendedor';
+  }
+});
+</script>

@@ -1,0 +1,392 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Nueva Devolución">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Nueva Devolución</h2>
+    <a href="/devoluciones" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+  </div>
+
+  <div style="max-width:800px;">
+
+    <!-- Banner de confirmación tras crear (sin redirigir) -->
+    <div id="banner-exito" style="display:none; background:#d1e7dd; border:1px solid #a3cfbb; border-radius:8px; padding:1.5rem; text-align:center;">
+      <div style="font-size:1.5rem; margin-bottom:0.5rem;">✅</div>
+      <div id="banner-mensaje" style="font-size:1rem; font-weight:700; color:#0a3622; margin-bottom:1rem;"></div>
+      <div style="display:flex; gap:0.75rem; justify-content:center;">
+        <a href="/devoluciones" style="padding:0.5rem 1.25rem; border-radius:6px; font-size:0.85rem; font-weight:600; text-decoration:none; color:#1a1a2e; background:white; border:1px solid #ddd;">Ir al listado</a>
+        <button onclick="location.reload()" style="padding:0.5rem 1.25rem; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; background:#1a1a2e; color:white;">Crear otra devolución</button>
+      </div>
+    </div>
+
+    <div id="form-wrap">
+
+    <!-- PASO 1: BUSCADOR DE PEDIDO -->
+    <div id="bloque-buscador" style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">1. Selecciona el pedido a devolver</h3>
+
+      <div style="position:relative;">
+        <input id="buscar-pedido" type="text" placeholder="Buscar por folio o nombre de cliente..."
+          autocomplete="off"
+          style="width:100%; padding:0.7rem 0.9rem; border:1px solid #ddd; border-radius:6px; font-size:0.95rem; box-sizing:border-box;" />
+        <div id="lista-pedidos" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.12); max-height:280px; overflow-y:auto; z-index:999; margin-top:2px;"></div>
+      </div>
+
+      <div id="sin-resultados" style="display:none; margin-top:0.75rem; padding:0.75rem; background:#f9f9f9; border-radius:6px; font-size:0.85rem; color:#888;">
+        No se encontraron pedidos con ese criterio.
+      </div>
+    </div>
+
+    <!-- PASO 2: DETALLE DEL PEDIDO Y PRODUCTOS -->
+    <div id="bloque-detalle-pedido" style="display:none; margin-top:1.5rem; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:0.5rem;">2. Productos del pedido</h3>
+      <p id="info-pedido-sel" style="font-size:0.85rem; color:#888; margin-bottom:1.25rem;"></p>
+
+      <div id="tabla-productos-contenedor"></div>
+    </div>
+
+    <!-- PASO 3: MOTIVO GENERAL Y OBSERVACIONES -->
+    <div id="bloque-motivo" style="display:none; margin-top:1.5rem; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">3. Motivo de la devolución</h3>
+
+      <div style="margin-bottom:1rem;">
+        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Motivo general *</label>
+        <input id="motivo-general" type="text" placeholder="Ej. Producto defectuoso, talla incorrecta..."
+          style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+      </div>
+
+      <div>
+        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Observaciones (opcional)</label>
+        <textarea id="observaciones" rows="2"
+          style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box; resize:vertical;"></textarea>
+      </div>
+    </div>
+
+    <!-- PASO 4: ENVIAR -->
+    <div id="bloque-enviar" style="display:none; margin-top:1.5rem; text-align:right;">
+      <div id="msg-envio" style="display:none; margin-bottom:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; text-align:left;"></div>
+      <button id="btn-enviar" disabled
+        style="background:#ccc; color:white; border:none; border-radius:6px; padding:0.75rem 2rem; font-size:0.95rem; font-weight:600; cursor:not-allowed;">
+        Crear devolución
+      </button>
+    </div>
+
+    </div>
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+let resultados = [];
+let indiceActivo = -1;
+let debounceTimer = null;
+
+const input          = document.getElementById('buscar-pedido');
+const lista          = document.getElementById('lista-pedidos');
+const sinResultados  = document.getElementById('sin-resultados');
+
+input.addEventListener('input', () => {
+  const q = input.value.trim();
+  clearTimeout(debounceTimer);
+  sinResultados.style.display = 'none';
+
+  if (q.length < 2) {
+    lista.style.display = 'none';
+    resultados = [];
+    return;
+  }
+
+  debounceTimer = setTimeout(() => buscarPedidos(q), 300);
+});
+
+input.addEventListener('keydown', (e) => {
+  if (lista.style.display === 'none' || resultados.length === 0) return;
+
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    indiceActivo = Math.min(indiceActivo + 1, resultados.length - 1);
+    renderLista();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    indiceActivo = Math.max(indiceActivo - 1, 0);
+    renderLista();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (indiceActivo >= 0 && resultados[indiceActivo]) {
+      seleccionarPedido(resultados[indiceActivo]);
+    }
+  } else if (e.key === 'Escape') {
+    lista.style.display = 'none';
+  }
+});
+
+input.addEventListener('blur', () => {
+  setTimeout(() => { lista.style.display = 'none'; }, 150);
+});
+
+async function buscarPedidos(q) {
+  try {
+    const res = await apiFetch('/api/pedidos?q=' + encodeURIComponent(q));
+    if (!res) return;
+    const data = await res.json();
+    resultados = Array.isArray(data) ? data : [];
+    indiceActivo = resultados.length > 0 ? 0 : -1;
+
+    if (resultados.length === 0) {
+      lista.style.display = 'none';
+      sinResultados.style.display = 'block';
+      return;
+    }
+
+    sinResultados.style.display = 'none';
+    renderLista();
+    lista.style.display = 'block';
+  } catch (e) {
+    lista.style.display = 'none';
+  }
+}
+
+const COLORES_ESTADO = {
+  PENDIENTE:      { bg: '#e9ecef', color: '#495057' },
+  PAGO_PENDIENTE: { bg: '#ffe8cc', color: '#b45309' },
+  PAGADO:         { bg: '#d1e7dd', color: '#0a3622' },
+  PREPARANDO:     { bg: '#cfe2ff', color: '#084298' },
+  EMPACADO:       { bg: '#e2d9f3', color: '#432874' },
+  ENVIADO:        { bg: '#cff4fc', color: '#055160' },
+  ENTREGADO:      { bg: '#c3fae8', color: '#0a3622' },
+  CANCELADO:      { bg: '#f8d7da', color: '#842029' },
+};
+
+function renderLista() {
+  lista.innerHTML = resultados.map((p, i) => {
+    const activo = i === indiceActivo;
+    const c = COLORES_ESTADO[p.estado] || { bg: '#eee', color: '#444' };
+    return `
+      <div data-index="${i}"
+        style="padding:0.7rem 0.9rem; cursor:pointer; border-bottom:1px solid #f0f0f0; display:flex; justify-content:space-between; align-items:center; background:${activo ? '#f5f5fa' : 'white'};">
+        <div>
+          <div style="font-weight:700; font-size:0.9rem; color:#1a1a2e;">${p.folio}</div>
+          <div style="font-size:0.8rem; color:#888;">${p.cliente_nombre || '--'}</div>
+        </div>
+        <div style="text-align:right;">
+          <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.75rem; font-weight:700; background:${c.bg}; color:${c.color};">${p.estado}</span>
+          <div style="font-size:0.8rem; color:#666; margin-top:0.2rem;">$${Number(p.total || 0).toFixed(2)}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  lista.querySelectorAll('[data-index]').forEach(el => {
+    el.addEventListener('mousedown', () => {
+      const i = Number(el.getAttribute('data-index'));
+      seleccionarPedido(resultados[i]);
+    });
+  });
+}
+
+let pedidoSeleccionado = null;
+let itemsPedido = [];
+
+function seleccionarPedido(pedido) {
+  input.value = pedido.folio;
+  lista.style.display = 'none';
+  resultados = [];
+  cargarDetallePedido(pedido.folio);
+}
+
+async function cargarDetallePedido(folio) {
+  const bloqueDetalle = document.getElementById('bloque-detalle-pedido');
+  const bloqueMotivo  = document.getElementById('bloque-motivo');
+  const bloqueEnviar  = document.getElementById('bloque-enviar');
+  const contenedor    = document.getElementById('tabla-productos-contenedor');
+
+  bloqueDetalle.style.display = 'block';
+  contenedor.innerHTML = '<p style="color:#999; font-size:0.9rem;">Cargando productos...</p>';
+  bloqueMotivo.style.display = 'none';
+  bloqueEnviar.style.display = 'none';
+
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio);
+    if (!res) return;
+    if (!res.ok) throw new Error('Pedido no encontrado');
+    const data = await res.json();
+
+    pedidoSeleccionado = data;
+    itemsPedido = (data.items || []).map(i => ({
+      producto_id: i.producto_id,
+      codigo: i.codigo,
+      nombre: i.producto_nombre,
+      cantidad_comprada: i.cantidad,
+      precio_unitario: i.precio_unitario ?? i.precio ?? 0,
+      cantidad_devolver: 0,
+      motivo_item: ''
+    }));
+
+    document.getElementById('info-pedido-sel').textContent =
+      data.folio + ' — ' + (data.cliente_nombre || 'Sin cliente') + ' — Estado: ' + data.estado;
+
+    renderTablaProductos();
+
+    bloqueMotivo.style.display = 'block';
+    bloqueEnviar.style.display = 'block';
+    document.getElementById('msg-envio').style.display = 'none';
+
+  } catch (e) {
+    contenedor.innerHTML = '<p style="color:#842029; font-size:0.9rem;">Error al cargar el pedido. Verifica el folio.</p>';
+    bloqueMotivo.style.display = 'none';
+    bloqueEnviar.style.display = 'none';
+  }
+}
+
+function renderTablaProductos() {
+  const contenedor = document.getElementById('tabla-productos-contenedor');
+
+  if (itemsPedido.length === 0) {
+    contenedor.innerHTML = '<p style="color:#999; font-size:0.9rem;">Este pedido no tiene productos.</p>';
+    return;
+  }
+
+  contenedor.innerHTML = `
+    <table style="width:100%; border-collapse:collapse;">
+      <thead><tr>
+        <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:left; font-size:0.8rem; color:#444;">Código</th>
+        <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:left; font-size:0.8rem; color:#444;">Producto</th>
+        <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:right; font-size:0.8rem; color:#444;">Comprado</th>
+        <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:right; font-size:0.8rem; color:#444;">Precio</th>
+        <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:center; font-size:0.8rem; color:#444;">A devolver</th>
+        <th style="background:#f5f5f5; padding:0.5rem 0.75rem; text-align:left; font-size:0.8rem; color:#444;">Motivo (opcional)</th>
+      </tr></thead>
+      <tbody>
+        ${itemsPedido.map((item, i) => `
+          <tr style="border-bottom:1px solid #eee;">
+            <td style="padding:0.5rem 0.75rem; font-size:0.85rem;">${item.codigo}</td>
+            <td style="padding:0.5rem 0.75rem; font-size:0.85rem;">${item.nombre}</td>
+            <td style="padding:0.5rem 0.75rem; font-size:0.85rem; text-align:right;">${item.cantidad_comprada}</td>
+            <td style="padding:0.5rem 0.75rem; font-size:0.85rem; text-align:right;">$${Number(item.precio_unitario).toFixed(2)}</td>
+            <td style="padding:0.5rem 0.75rem; text-align:center;">
+              <input type="number" min="0" max="${item.cantidad_comprada}" value="0"
+                data-index="${i}" class="input-cantidad-devolver"
+                style="width:60px; padding:0.3rem; border:1px solid #ddd; border-radius:4px; text-align:center; font-size:0.85rem;" />
+            </td>
+            <td style="padding:0.5rem 0.75rem;">
+              <input type="text" data-index="${i}" class="input-motivo-item" placeholder="Opcional"
+                style="width:100%; padding:0.3rem 0.5rem; border:1px solid #ddd; border-radius:4px; font-size:0.85rem; box-sizing:border-box;" />
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+
+  contenedor.querySelectorAll('.input-cantidad-devolver').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const i = Number(inp.getAttribute('data-index'));
+      let val = parseInt(inp.value, 10) || 0;
+      const max = itemsPedido[i].cantidad_comprada;
+      if (val < 0) val = 0;
+      if (val > max) val = max;
+      inp.value = val;
+      itemsPedido[i].cantidad_devolver = val;
+      actualizarEstadoBotonEnviar();
+    });
+  });
+
+  contenedor.querySelectorAll('.input-motivo-item').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const i = Number(inp.getAttribute('data-index'));
+      itemsPedido[i].motivo_item = inp.value;
+    });
+  });
+}
+
+function actualizarEstadoBotonEnviar() {
+  const btn = document.getElementById('btn-enviar');
+  const hayAlMenosUno = itemsPedido.some(i => i.cantidad_devolver > 0);
+
+  if (hayAlMenosUno) {
+    btn.disabled = false;
+    btn.style.background = '#1a1a2e';
+    btn.style.cursor = 'pointer';
+  } else {
+    btn.disabled = true;
+    btn.style.background = '#ccc';
+    btn.style.cursor = 'not-allowed';
+  }
+}
+
+// ── PASO 4: enviar devolución ──────────────────────────────────────────────
+document.getElementById('btn-enviar').addEventListener('click', enviarDevolucion);
+
+async function enviarDevolucion() {
+  const btn   = document.getElementById('btn-enviar');
+  const msgEl = document.getElementById('msg-envio');
+  msgEl.style.display = 'none';
+
+  const motivoGeneral = document.getElementById('motivo-general').value.trim();
+  const observaciones = document.getElementById('observaciones').value.trim();
+
+  if (!motivoGeneral) {
+    msgEl.style.cssText = 'display:block; margin-bottom:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; text-align:left; background:#f8d7da; color:#842029;';
+    msgEl.textContent = 'El motivo general es requerido.';
+    return;
+  }
+
+  const itemsAEnviar = itemsPedido
+    .filter(i => i.cantidad_devolver > 0)
+    .map(i => ({
+      producto_id: i.producto_id,
+      cantidad: i.cantidad_devolver,
+      motivo_item: i.motivo_item.trim() || null
+    }));
+
+  if (itemsAEnviar.length === 0) {
+    msgEl.style.cssText = 'display:block; margin-bottom:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; text-align:left; background:#f8d7da; color:#842029;';
+    msgEl.textContent = 'Debes indicar al menos un producto con cantidad a devolver.';
+    return;
+  }
+
+  if (!pedidoSeleccionado || !pedidoSeleccionado.id) {
+    msgEl.style.cssText = 'display:block; margin-bottom:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; text-align:left; background:#f8d7da; color:#842029;';
+    msgEl.textContent = 'No hay un pedido seleccionado válido.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+  btn.style.cursor = 'not-allowed';
+
+  const payload = {
+    pedido_id: pedidoSeleccionado.id,
+    motivo: motivoGeneral,
+    notas: observaciones || null,
+    items: itemsAEnviar
+  };
+
+  try {
+    const res = await apiFetch('/api/v1/devoluciones', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      document.getElementById('form-wrap').style.display = 'none';
+      document.getElementById('banner-mensaje').textContent = 'Devolución ' + data.folio + ' creada correctamente.';
+      document.getElementById('banner-exito').style.display = 'block';
+    } else {
+      msgEl.style.cssText = 'display:block; margin-bottom:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; text-align:left; background:#f8d7da; color:#842029;';
+      msgEl.textContent = data.error || 'Error al crear la devolución.';
+      btn.disabled = false;
+      btn.textContent = 'Crear devolución';
+      btn.style.cursor = 'pointer';
+    }
+  } catch (e) {
+    msgEl.style.cssText = 'display:block; margin-bottom:1rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; text-align:left; background:#f8d7da; color:#842029;';
+    msgEl.textContent = 'Error de conexión.';
+    btn.disabled = false;
+    btn.textContent = 'Crear devolución';
+    btn.style.cursor = 'pointer';
+  }
+}
+</script>

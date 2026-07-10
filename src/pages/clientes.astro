@@ -1,43 +1,131 @@
 ---
 import Layout from '../layouts/Layout.astro';
-
-const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
-
-let clientes = [];
-try {
-  const res = await fetch(`${API}/api/clientes`);
-  clientes = await res.json();
-} catch (e) {
-  clientes = [];
-}
 ---
 
 <Layout title="Clientes">
-  <h2 style="font-size:1.1rem; margin-bottom:1rem; color:#444;">Clientes</h2>
-  {clientes.length === 0 ? (
-    <p style="text-align:center; padding:3rem; color:#999;">No hay clientes registrados.</p>
-  ) : (
-    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
-      <thead>
-        <tr>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nombre</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Teléfono</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Email</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Ciudad</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Registro</th>
-        </tr>
-      </thead>
-      <tbody>
-        {clientes.map((c: any) => (
-          <tr style="border-bottom:1px solid #eee;">
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{c.nombre}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{c.telefono ?? '—'}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{c.email ?? '—'}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{c.ciudad ?? '—'}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{c.fecha_registro?.slice(0, 10)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Clientes</h2>
+    <a href="/cliente/nuevo" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600;">+ Nuevo cliente</a>
+  </div>
+
+  <!-- BUSCADOR -->
+  <div style="background:white; border-radius:8px; padding:1rem 1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.25rem; display:flex; gap:0.75rem; align-items:center;">
+    <input id="buscador" type="text" placeholder="Buscar por nombre, teléfono o correo..."
+      style="flex:1; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; color:#222;" />
+    <span id="contador" style="font-size:0.8rem; color:#888; white-space:nowrap;"></span>
+    <button onclick="limpiarBusqueda()"
+      style="background:#f0f0f0; color:#444; border:none; border-radius:6px; padding:0.6rem 0.75rem; font-size:0.85rem; cursor:pointer; display:none;" id="btn-limpiar">
+      ✕ Limpiar
+    </button>
+  </div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+  <div id="sin-resultados" style="display:none; text-align:center; padding:2rem; color:#888; font-size:0.9rem;">
+    No se encontraron clientes con ese criterio.
+  </div>
 </Layout>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+let todosLosClientes = [];
+
+function normalizar(texto) {
+  return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function filtrarClientes(query) {
+  if (!query.trim()) return todosLosClientes;
+  const q = normalizar(query);
+  return todosLosClientes.filter(c =>
+    normalizar(c.nombre).includes(q)   ||
+    normalizar(c.telefono).includes(q) ||
+    normalizar(c.email).includes(q)
+  );
+}
+
+function renderTabla(clientes) {
+  const contenido      = document.getElementById('contenido');
+  const sinResultados  = document.getElementById('sin-resultados');
+  const contador       = document.getElementById('contador');
+
+  if (clientes.length === 0) {
+    contenido.style.display     = 'none';
+    sinResultados.style.display = 'block';
+    contador.textContent        = '0 clientes';
+    return;
+  }
+
+  sinResultados.style.display = 'none';
+  contenido.style.display     = 'block';
+  contador.textContent        = clientes.length + ' cliente' + (clientes.length !== 1 ? 's' : '');
+
+  contenido.innerHTML = `
+    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <thead><tr>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Nombre</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Teléfono</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Email</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Ciudad</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Estado</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Registro</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Acción</th>
+      </tr></thead>
+      <tbody>
+        ${clientes.map(c => `
+          <tr style="border-bottom:1px solid #eee; ${!c.activo ? 'opacity:0.5;' : ''}">
+            <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:600; color:#1a1a2e;">${c.nombre}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#555;">${c.telefono || '--'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#555;">${c.email || '--'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem;">${c.ciudad || '--'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem;">${c.estado || '--'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#888;">${c.fecha_registro ? c.fecha_registro.slice(0,10) : '--'}</td>
+            <td style="padding:0.75rem 1rem;">
+              <a href="/cliente/detalle?id=${c.id}"
+                style="background:#f0f0f0; color:#1a1a2e; padding:0.3rem 0.75rem; border-radius:4px; font-size:0.8rem; font-weight:600; text-decoration:none;">
+                Editar
+              </a>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function cargarClientes() {
+  const estado = document.getElementById('estado');
+  try {
+    const res = await apiFetch('/api/v1/clientes');
+    if (!res) return;
+
+    todosLosClientes = await res.json();
+
+    if (!Array.isArray(todosLosClientes) || todosLosClientes.length === 0) {
+      estado.textContent = 'No hay clientes registrados.';
+      return;
+    }
+
+    estado.style.display = 'none';
+    renderTabla(todosLosClientes);
+
+  } catch (e) {
+    estado.textContent = 'Error al cargar clientes.';
+  }
+}
+
+document.getElementById('buscador').addEventListener('input', function() {
+  const q          = this.value;
+  const btnLimpiar = document.getElementById('btn-limpiar');
+  btnLimpiar.style.display = q ? 'inline-block' : 'none';
+  renderTabla(filtrarClientes(q));
+});
+
+window.limpiarBusqueda = function() {
+  document.getElementById('buscador').value = '';
+  document.getElementById('btn-limpiar').style.display = 'none';
+  renderTabla(todosLosClientes);
+  document.getElementById('buscador').focus();
+};
+
+cargarClientes();
+</script>

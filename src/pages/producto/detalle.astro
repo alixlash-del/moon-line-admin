@@ -1,0 +1,183 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Editar Producto">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;" id="titulo">Producto</h2>
+    <a href="/productos" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+  </div>
+
+  <div id="cargando" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="error" style="display:none; text-align:center; padding:3rem; color:#842029;">Producto no encontrado.</div>
+
+  <div id="contenido" style="display:none; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); max-width:700px;">
+    <div id="msg" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+
+    <div style="display:grid; gap:1rem;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Codigo</label>
+          <input id="codigo" type="text" disabled style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; background:#f9f9f9;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+          <input id="nombre" type="text" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Material</label>
+          <select id="material" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;">
+            <option value="Tipo Mink">Tipo Mink</option>
+            <option value="Seda 100%">Seda 100%</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Estado</label>
+          <select id="estado" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;">
+            <option value="ACTIVO">Activo</option>
+            <option value="AGOTADO">Agotado</option>
+            <option value="INACTIVO">Inactivo</option>
+          </select>
+        </div>
+      </div>
+
+      <h3 style="font-size:0.9rem; font-weight:700; color:#1a1a2e; margin-top:0.5rem;">Precios</h3>
+
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">BASE</label>
+          <input id="precio_base" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">25 pzas</label>
+          <input id="precio_n1" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">50 pzas</label>
+          <input id="precio_n2" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">100 pzas</label>
+          <input id="precio_n3" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">200 pzas</label>
+          <input id="precio_n4" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">500 pzas</label>
+          <input id="precio_n5" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:0.3rem; color:#444;">1000 pzas</label>
+          <input id="precio_n6" type="number" min="0" step="0.01" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+      </div>
+
+      <button id="btn-guardar" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; margin-top:0.5rem;">
+        Guardar cambios
+      </button>
+    </div>
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+const params     = new URLSearchParams(window.location.search);
+const productoId = params.get('id');
+
+if (!productoId) {
+  document.getElementById('cargando').style.display = 'none';
+  document.getElementById('error').style.display    = 'block';
+} else {
+  cargarProducto();
+}
+
+async function cargarProducto() {
+  try {
+    const res = await apiFetch('/api/v1/productos/' + productoId);
+    if (!res) return;
+    if (!res.ok) throw new Error('not found');
+
+    const p = await res.json();
+
+    document.getElementById('titulo').textContent  = 'Producto — ' + p.codigo;
+    document.getElementById('codigo').value        = p.codigo    || '';
+    document.getElementById('nombre').value        = p.nombre    || '';
+    document.getElementById('material').value      = p.material  || 'Tipo Mink';
+    document.getElementById('estado').value        = p.estado    || 'ACTIVO';
+    document.getElementById('precio_base').value   = p.precio_base ?? 0;
+    document.getElementById('precio_n1').value     = p.precio_n1  ?? 0;
+    document.getElementById('precio_n2').value     = p.precio_n2  ?? 0;
+    document.getElementById('precio_n3').value     = p.precio_n3  ?? 0;
+    document.getElementById('precio_n4').value     = p.precio_n4  ?? 0;
+    document.getElementById('precio_n5').value     = p.precio_n5  ?? 0;
+    document.getElementById('precio_n6').value     = p.precio_n6  ?? 0;
+
+    document.getElementById('cargando').style.display  = 'none';
+    document.getElementById('contenido').style.display = 'block';
+
+  } catch (e) {
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('error').style.display    = 'block';
+  }
+}
+
+document.getElementById('btn-guardar').addEventListener('click', async () => {
+  const msg = document.getElementById('msg');
+  const btn = document.getElementById('btn-guardar');
+
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'El nombre es obligatorio.';
+    return;
+  }
+
+  const body = {
+    nombre,
+    material:    document.getElementById('material').value,
+    estado:      document.getElementById('estado').value,
+    precio_base: parseFloat(document.getElementById('precio_base').value) || 0,
+    precio_n1:   parseFloat(document.getElementById('precio_n1').value)   || 0,
+    precio_n2:   parseFloat(document.getElementById('precio_n2').value)   || 0,
+    precio_n3:   parseFloat(document.getElementById('precio_n3').value)   || 0,
+    precio_n4:   parseFloat(document.getElementById('precio_n4').value)   || 0,
+    precio_n5:   parseFloat(document.getElementById('precio_n5').value)   || 0,
+    precio_n6:   parseFloat(document.getElementById('precio_n6').value)   || 0,
+  };
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    const res = await apiFetch('/api/v1/productos/' + productoId, {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body)
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent = 'Cambios guardados correctamente.';
+      setTimeout(() => window.location.href = '/productos', 1500);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error al guardar.';
+      btn.disabled    = false;
+      btn.textContent = 'Guardar cambios';
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexión.';
+    btn.disabled    = false;
+    btn.textContent = 'Guardar cambios';
+  }
+});
+</script>

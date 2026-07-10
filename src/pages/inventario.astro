@@ -1,43 +1,507 @@
 ---
 import Layout from '../layouts/Layout.astro';
-
-const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
-
-let inventario = [];
-try {
-  const res = await fetch(`${API}/api/inventario`);
-  inventario = await res.json();
-} catch (e) {
-  inventario = [];
-}
 ---
 
 <Layout title="Inventario">
-  <h2 style="font-size:1.1rem; margin-bottom:1rem; color:#444;">Inventario</h2>
-  {inventario.length === 0 ? (
-    <p style="text-align:center; padding:3rem; color:#999;">No hay productos en inventario.</p>
-  ) : (
-    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
-      <thead>
-        <tr>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Código</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Producto</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Existencia</th>
-          <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.85rem;">Última actualización</th>
-        </tr>
-      </thead>
-      <tbody>
-        {inventario.map((i: any) => (
-          <tr style="border-bottom:1px solid #eee;">
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{i.codigo ?? '—'}</td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{i.producto_nombre ?? '—'}</td>
-            <td style={`padding:0.75rem 1rem; font-size:0.9rem; font-weight:600; color:${i.existencia === 0 ? '#842029' : i.existencia < 10 ? '#856404' : '#0a3622'};`}>
-              {i.existencia}
-            </td>
-            <td style="padding:0.75rem 1rem; font-size:0.9rem;">{i.actualizado?.slice(0, 10)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Inventario</h2>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+      <a href="/inventario/compra" style="background:#1a1a2e; color:white; padding:0.5rem 1rem; border-radius:6px; font-size:0.85rem; font-weight:600; text-decoration:none;">+ Compra rápida</a>
+      <a href="/inventario/ajuste-rapido" style="background:#b45309; color:white; padding:0.5rem 1rem; border-radius:6px; font-size:0.85rem; font-weight:600; text-decoration:none;">+ Ajuste rápido</a>
+      <a href="/movimientos" style="color:#1a1a2e; font-size:0.85rem; text-decoration:none; font-weight:600; padding:0.5rem 0;">Ver kardex general →</a>
+    </div>
+  </div>
+
+  <!-- FILTROS -->
+  <div style="background:white; border-radius:8px; padding:1.25rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.25rem; display:grid; gap:0.75rem;">
+    <div style="display:grid; grid-template-columns:1fr auto; gap:0.75rem; align-items:center;">
+      <input id="buscador" type="text" placeholder="Buscar por código o nombre..."
+        style="padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; width:100%; box-sizing:border-box;" />
+      <button onclick="limpiarFiltros()"
+        style="padding:0.6rem 1rem; background:#f5f5f5; color:#444; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+        ✕ Limpiar
+      </button>
+    </div>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+      <div style="display:flex; gap:0.5rem; align-items:center;">
+        <span style="font-size:0.8rem; font-weight:600; color:#888;">Línea:</span>
+        <button class="filtro-btn activo" data-filtro="linea" data-valor="" onclick="setFiltro('linea','',this)">Todas</button>
+        <button class="filtro-btn" data-filtro="linea" data-valor="Tipo Mink" onclick="setFiltro('linea','Tipo Mink',this)">Mink</button>
+        <button class="filtro-btn" data-filtro="linea" data-valor="Seda 100%" onclick="setFiltro('linea','Seda 100%',this)">Seda</button>
+      </div>
+      <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:0.8rem; font-weight:600; color:#888;">Categoría:</span>
+        <button class="filtro-btn activo" data-filtro="cat" data-valor="" onclick="setFiltro('cat','',this)">Todas</button>
+        <button class="filtro-btn" data-filtro="cat" data-valor="Naturales" onclick="setFiltro('cat','Naturales',this)">Naturales</button>
+        <button class="filtro-btn" data-filtro="cat" data-valor="Sociales" onclick="setFiltro('cat','Sociales',this)">Sociales</button>
+        <button class="filtro-btn" data-filtro="cat" data-valor="Glam" onclick="setFiltro('cat','Glam',this)">Glam</button>
+        <button class="filtro-btn" data-filtro="cat" data-valor="Dramaticas" onclick="setFiltro('cat','Dramaticas',this)">Dramáticas</button>
+      </div>
+    </div>
+    <div id="contador" style="font-size:0.8rem; color:#888;"></div>
+  </div>
+
+  <div id="estado" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="contenido" style="display:none;"></div>
+
+  <!-- MODAL AJUSTE -->
+  <div id="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:flex-start; justify-content:center; overflow-y:auto; padding:1rem; box-sizing:border-box;">
+    <div style="background:white; border-radius:10px; width:100%; max-width:540px; margin:auto; overflow:hidden; box-shadow:0 8px 32px rgba(0,0,0,0.18);">
+
+      <!-- HEADER -->
+      <div style="background:#1a1a2e; color:white; padding:1.25rem 1.5rem; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div id="modal-codigo" style="font-size:1.1rem; font-weight:800; letter-spacing:1px;"></div>
+          <div id="modal-categoria" style="font-size:0.8rem; opacity:0.7; margin-top:2px;"></div>
+        </div>
+        <button onclick="cerrarModal()" style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer; opacity:0.7; line-height:1;">×</button>
+      </div>
+
+      <!-- INFO EXISTENCIA -->
+      <div style="padding:1rem 1.5rem; background:#f8f9fa; border-bottom:1px solid #eee; display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; text-align:center;">
+        <div>
+          <div style="font-size:0.75rem; color:#888; font-weight:600; text-transform:uppercase; margin-bottom:2px;">Existencia actual</div>
+          <div id="info-existencia" style="font-size:1.4rem; font-weight:800; color:#1a1a2e;"></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem; color:#888; font-weight:600; text-transform:uppercase; margin-bottom:2px;">Stock mínimo</div>
+          <div id="info-minimo" style="font-size:1.4rem; font-weight:800; color:#666;"></div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem; color:#888; font-weight:600; text-transform:uppercase; margin-bottom:2px;">Estado</div>
+          <div id="info-estado" style="font-size:0.9rem; font-weight:700; margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <!-- PESTAÑAS -->
+      <div style="display:flex; border-bottom:2px solid #eee;">
+        <button id="tab-conteo" class="modal-tab activo" onclick="cambiarTab('conteo')"
+          style="flex:1; padding:0.75rem; border:none; background:none; font-size:0.85rem; font-weight:700; cursor:pointer; color:#1a1a2e; border-bottom:3px solid #1a1a2e; margin-bottom:-2px;">
+          📋 Conteo físico
+        </button>
+        <button id="tab-manual" class="modal-tab" onclick="cambiarTab('manual')"
+          style="flex:1; padding:0.75rem; border:none; background:none; font-size:0.85rem; font-weight:700; cursor:pointer; color:#888; border-bottom:3px solid transparent; margin-bottom:-2px;">
+          ✏️ Ajuste manual
+        </button>
+      </div>
+
+      <!-- PANEL CONTEO FÍSICO -->
+      <div id="panel-conteo" style="padding:1.5rem;">
+        <div style="display:grid; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Conteo físico *</label>
+            <input id="conteo-cantidad" type="number" min="0" placeholder="Ingresa el conteo real..."
+              style="width:100%; padding:0.75rem; border:2px solid #1a1a2e; border-radius:6px; font-size:1.1rem; font-weight:700; box-sizing:border-box;" />
+          </div>
+
+          <!-- CÁLCULO EN TIEMPO REAL -->
+          <div id="conteo-calculo" style="display:none; background:#f0f4ff; border:1px solid #c7d2fe; border-radius:8px; padding:1rem; grid-template-columns:1fr 1fr 1fr; gap:0.5rem; text-align:center;">
+            <div>
+              <div style="font-size:0.75rem; color:#888; font-weight:600;">Actual</div>
+              <div id="calculo-actual" style="font-size:1.1rem; font-weight:800; color:#444;"></div>
+            </div>
+            <div>
+              <div style="font-size:0.75rem; color:#888; font-weight:600;">Diferencia</div>
+              <div id="calculo-diferencia" style="font-size:1.1rem; font-weight:800;"></div>
+            </div>
+            <div>
+              <div style="font-size:0.75rem; color:#888; font-weight:600;">Nueva existencia</div>
+              <div id="calculo-nueva" style="font-size:1.1rem; font-weight:800; color:#0a3622;"></div>
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Motivo *</label>
+            <select id="conteo-motivo" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;">
+              <option value="">Selecciona un motivo...</option>
+              <option value="Conteo físico">Conteo físico</option>
+              <option value="Producto dañado">Producto dañado</option>
+              <option value="Merma">Merma</option>
+              <option value="Robo">Robo</option>
+              <option value="Error de captura">Error de captura</option>
+              <option value="Corrección administrativa">Corrección administrativa</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Observaciones <span style="color:#888; font-weight:400;">(opcional)</span></label>
+            <textarea id="conteo-observaciones" rows="2" placeholder="Comentarios adicionales..."
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; resize:vertical; box-sizing:border-box;"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL AJUSTE MANUAL -->
+      <div id="panel-manual" style="display:none; padding:1.5rem;">
+        <div style="display:grid; gap:1rem;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Tipo *</label>
+              <div style="display:flex; gap:0.5rem;">
+                <button id="btn-entrada" onclick="setTipoManual('ENTRADA')"
+                  style="flex:1; padding:0.6rem; border:2px solid #ddd; border-radius:6px; font-size:0.85rem; font-weight:700; cursor:pointer; background:white; color:#444;">
+                  (+) Entrada
+                </button>
+                <button id="btn-salida" onclick="setTipoManual('SALIDA')"
+                  style="flex:1; padding:0.6rem; border:2px solid #ddd; border-radius:6px; font-size:0.85rem; font-weight:700; cursor:pointer; background:white; color:#444;">
+                  (−) Salida
+                </button>
+              </div>
+            </div>
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Cantidad *</label>
+              <input id="manual-cantidad" type="number" min="1" value="1"
+                style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;" />
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Motivo *</label>
+            <select id="manual-motivo" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; box-sizing:border-box;">
+              <option value="">Selecciona un motivo...</option>
+              <option value="Conteo físico">Conteo físico</option>
+              <option value="Producto dañado">Producto dañado</option>
+              <option value="Merma">Merma</option>
+              <option value="Robo">Robo</option>
+              <option value="Error de captura">Error de captura</option>
+              <option value="Corrección administrativa">Corrección administrativa</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Observaciones <span style="color:#888; font-weight:400;">(opcional)</span></label>
+            <textarea id="manual-observaciones" rows="2" placeholder="Comentarios adicionales..."
+              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; resize:vertical; box-sizing:border-box;"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- MENSAJE -->
+      <div id="modal-msg" style="display:none; margin:0 1.5rem; padding:0.75rem; border-radius:6px; font-size:0.9rem;"></div>
+
+      <!-- BOTONES -->
+      <div style="padding:1rem 1.5rem 1.5rem; display:flex; gap:0.75rem;">
+        <button id="modal-guardar" onclick="guardarAjuste()"
+          style="flex:2; background:#1a1a2e; color:white; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+          Guardar ajuste
+        </button>
+        <button onclick="cerrarModal()"
+          style="flex:1; background:#f5f5f5; color:#444; padding:0.75rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+          Cancelar
+        </button>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div style="border-top:1px solid #eee; padding:1rem 1.5rem 1.5rem;">
+        <div style="font-size:0.8rem; font-weight:700; color:#888; text-transform:uppercase; margin-bottom:0.75rem;">Últimos movimientos</div>
+        <div id="modal-historial" style="font-size:0.85rem; color:#444;">Cargando...</div>
+      </div>
+
+    </div>
+  </div>
 </Layout>
+
+<style>
+  .filtro-btn {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: white;
+    color: #444;
+    transition: all 0.15s;
+  }
+  .filtro-btn:hover  { border-color:#1a1a2e; color:#1a1a2e; }
+  .filtro-btn.activo { background:#1a1a2e; color:white; border-color:#1a1a2e; }
+</style>
+
+<script>
+import { apiFetch } from '../lib/auth.js';
+
+let todosLosItems  = [];
+let filtroLinea    = '';
+let filtroCat      = '';
+let filtroBuscar   = '';
+let productoActual = null;
+let tabActual      = 'conteo';
+let tipoManual     = '';
+
+async function cargarInventario() {
+  const estado    = document.getElementById('estado');
+  const contenido = document.getElementById('contenido');
+  try {
+    const res = await apiFetch('/api/v1/inventario');
+    if (!res) return;
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      estado.textContent = 'No hay productos en inventario.';
+      return;
+    }
+    todosLosItems = data;
+    estado.style.display    = 'none';
+    contenido.style.display = 'block';
+    renderTabla();
+  } catch (e) {
+    document.getElementById('estado').textContent = 'Error al cargar inventario.';
+  }
+}
+
+function renderTabla() {
+  const contenido = document.getElementById('contenido');
+  const contador  = document.getElementById('contador');
+  const buscar    = filtroBuscar.toLowerCase().trim();
+
+  const filtrados = todosLosItems.filter(i => {
+    const matchBuscar = !buscar ||
+      (i.codigo          || '').toLowerCase().includes(buscar) ||
+      (i.producto_nombre || '').toLowerCase().includes(buscar);
+    const matchLinea = !filtroLinea || (i.material  || '') === filtroLinea;
+    const matchCat   = !filtroCat   || (i.categoria || '') === filtroCat;
+    return matchBuscar && matchLinea && matchCat;
+  });
+
+  contador.textContent = `Mostrando ${filtrados.length} de ${todosLosItems.length} productos`;
+
+  if (filtrados.length === 0) {
+    contenido.innerHTML = '<div style="text-align:center; padding:2rem; color:#999; background:white; border-radius:8px;">No se encontraron productos con esos filtros.</div>';
+    return;
+  }
+
+  contenido.innerHTML = `
+    <table style="width:100%; border-collapse:collapse; background:white; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <thead><tr>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.8rem;">Código</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.8rem;">Línea</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.8rem;">Categoría</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.8rem;">Existencia</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:right; font-size:0.8rem;">Mín</th>
+        <th style="background:#1a1a2e; color:white; padding:0.75rem 1rem; text-align:left; font-size:0.8rem;">Acciones</th>
+      </tr></thead>
+      <tbody>
+        ${filtrados.map(i => {
+          const critico = i.stock_minimo > 0 && i.existencia_actual <= i.stock_minimo;
+          return `<tr style="border-bottom:1px solid #eee;">
+            <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700;">${i.codigo}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${i.material  || '--'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#666;">${i.categoria || '--'}</td>
+            <td style="padding:0.75rem 1rem; font-size:0.9rem; font-weight:700; text-align:right; color:${critico ? '#842029' : '#0a3622'};">
+              ${i.existencia_actual}
+              ${critico ? '<span style="font-size:0.7rem; margin-left:0.4rem; background:#f8d7da; color:#842029; padding:0.1rem 0.4rem; border-radius:4px;">CRÍTICO</span>' : ''}
+            </td>
+            <td style="padding:0.75rem 1rem; font-size:0.85rem; color:#888; text-align:right;">${i.stock_minimo}</td>
+            <td style="padding:0.75rem 1rem; display:flex; gap:0.5rem;">
+              <button onclick="abrirAjuste(${i.producto_id})"
+                style="background:#fff3cd; color:#856404; border:none; border-radius:4px; padding:0.3rem 0.75rem; cursor:pointer; font-size:0.8rem; font-weight:600;">Ajuste</button>
+              <a href="/inventario/detalle?producto_id=${i.producto_id}"
+                style="background:#e2d9f3; color:#432874; border-radius:4px; padding:0.3rem 0.75rem; font-size:0.8rem; font-weight:600; text-decoration:none;">Kardex</a>
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+document.getElementById('buscador').addEventListener('input', function() {
+  filtroBuscar = this.value;
+  renderTabla();
+});
+
+window.setFiltro = function(tipo, valor, btn) {
+  if (tipo === 'linea') filtroLinea = valor;
+  if (tipo === 'cat')   filtroCat   = valor;
+  document.querySelectorAll(`[data-filtro="${tipo}"]`).forEach(b => b.classList.remove('activo'));
+  btn.classList.add('activo');
+  renderTabla();
+};
+
+window.limpiarFiltros = function() {
+  filtroLinea = ''; filtroCat = ''; filtroBuscar = '';
+  document.getElementById('buscador').value = '';
+  document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('activo'));
+  document.querySelectorAll('[data-valor=""]').forEach(b => b.classList.add('activo'));
+  renderTabla();
+};
+
+window.abrirAjuste = async function(productoId) {
+  productoActual = todosLosItems.find(i => i.producto_id === productoId);
+  if (!productoActual) return;
+
+  const existencia = productoActual.existencia_actual;
+  const minimo     = productoActual.stock_minimo || 0;
+  const critico    = minimo > 0 && existencia <= minimo;
+
+  document.getElementById('modal-codigo').textContent    = productoActual.codigo;
+  document.getElementById('modal-categoria').textContent =
+    [productoActual.material, productoActual.categoria].filter(Boolean).join(' · ');
+  document.getElementById('info-existencia').textContent = existencia;
+  document.getElementById('info-minimo').textContent     = minimo || '--';
+  document.getElementById('info-estado').innerHTML       = critico
+    ? '<span style="color:#842029;">⚠ CRÍTICO</span>'
+    : '<span style="color:#0a3622;">✓ OK</span>';
+
+  document.getElementById('conteo-cantidad').value      = '';
+  document.getElementById('conteo-motivo').value        = '';
+  document.getElementById('conteo-observaciones').value = '';
+  document.getElementById('manual-cantidad').value      = '1';
+  document.getElementById('manual-motivo').value        = '';
+  document.getElementById('manual-observaciones').value = '';
+  document.getElementById('conteo-calculo').style.display = 'none';
+  document.getElementById('modal-msg').style.display      = 'none';
+  tipoManual = '';
+  setTipoManual('');
+  cambiarTab('conteo');
+
+  document.getElementById('modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('conteo-cantidad').focus(), 100);
+  cargarHistorial(productoId);
+};
+
+window.cerrarModal = function() {
+  document.getElementById('modal').style.display = 'none';
+  productoActual = null;
+};
+
+window.cambiarTab = function(tab) {
+  tabActual = tab;
+  document.getElementById('panel-conteo').style.display = tab === 'conteo' ? 'block' : 'none';
+  document.getElementById('panel-manual').style.display = tab === 'manual' ? 'block' : 'none';
+  document.getElementById('tab-conteo').style.color              = tab === 'conteo' ? '#1a1a2e' : '#888';
+  document.getElementById('tab-conteo').style.borderBottomColor  = tab === 'conteo' ? '#1a1a2e' : 'transparent';
+  document.getElementById('tab-manual').style.color              = tab === 'manual' ? '#1a1a2e' : '#888';
+  document.getElementById('tab-manual').style.borderBottomColor  = tab === 'manual' ? '#1a1a2e' : 'transparent';
+};
+
+document.getElementById('conteo-cantidad').addEventListener('input', function() {
+  const conteo  = parseInt(this.value);
+  const calculo = document.getElementById('conteo-calculo');
+  if (isNaN(conteo) || !productoActual) { calculo.style.display = 'none'; return; }
+
+  const actual     = productoActual.existencia_actual;
+  const diferencia = conteo - actual;
+
+  document.getElementById('calculo-actual').textContent     = actual;
+  document.getElementById('calculo-diferencia').textContent = (diferencia >= 0 ? '+' : '') + diferencia;
+  document.getElementById('calculo-diferencia').style.color = diferencia < 0 ? '#842029' : diferencia > 0 ? '#0a3622' : '#444';
+  document.getElementById('calculo-nueva').textContent      = conteo;
+  calculo.style.display = 'grid';
+});
+
+window.setTipoManual = function(tipo) {
+  tipoManual = tipo;
+  const btnE = document.getElementById('btn-entrada');
+  const btnS = document.getElementById('btn-salida');
+  if (!btnE || !btnS) return;
+  btnE.style.background  = tipo === 'ENTRADA' ? '#0a3622' : 'white';
+  btnE.style.color       = tipo === 'ENTRADA' ? 'white'   : '#444';
+  btnE.style.borderColor = tipo === 'ENTRADA' ? '#0a3622' : '#ddd';
+  btnS.style.background  = tipo === 'SALIDA'  ? '#842029' : 'white';
+  btnS.style.color       = tipo === 'SALIDA'  ? 'white'   : '#444';
+  btnS.style.borderColor = tipo === 'SALIDA'  ? '#842029' : '#ddd';
+};
+
+window.guardarAjuste = async function() {
+  const msg = document.getElementById('modal-msg');
+  const btn = document.getElementById('modal-guardar');
+  msg.style.display = 'none';
+  if (!productoActual) return;
+
+  let endpoint, cantidad, referencia;
+
+  if (tabActual === 'conteo') {
+    const conteo = parseInt(document.getElementById('conteo-cantidad').value);
+    const motivo = document.getElementById('conteo-motivo').value;
+    const obs    = document.getElementById('conteo-observaciones').value.trim();
+    if (isNaN(conteo) || conteo < 0) { mostrarError('Ingresa un conteo físico válido.'); return; }
+    if (!motivo) { mostrarError('Selecciona un motivo.'); return; }
+    endpoint   = '/api/v1/inventario/ajuste';
+    cantidad   = conteo;
+    referencia = motivo + (obs ? ' · ' + obs : '');
+  } else {
+    const cantidadVal = parseInt(document.getElementById('manual-cantidad').value);
+    const motivo      = document.getElementById('manual-motivo').value;
+    const obs         = document.getElementById('manual-observaciones').value.trim();
+    if (!tipoManual) { mostrarError('Selecciona Entrada o Salida.'); return; }
+    if (!cantidadVal || cantidadVal < 1) { mostrarError('Ingresa una cantidad válida.'); return; }
+    if (!motivo) { mostrarError('Selecciona un motivo.'); return; }
+    endpoint   = tipoManual === 'ENTRADA' ? '/api/v1/inventario/entrada' : '/api/v1/inventario/salida';
+    cantidad   = cantidadVal;
+    referencia = motivo + (obs ? ' · ' + obs : '');
+  }
+
+  btn.disabled    = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    const res = await apiFetch(endpoint, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ producto_id: productoActual.producto_id, cantidad, referencia })
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    if (res.ok) {
+      const item = todosLosItems.find(i => i.producto_id === productoActual.producto_id);
+      if (item) item.existencia_actual = data.existencia_nueva;
+      mostrarOk('Ajuste registrado correctamente.');
+      renderTabla();
+      setTimeout(cerrarModal, 1200);
+    } else {
+      mostrarError(data.error || 'Error al guardar.');
+      btn.disabled    = false;
+      btn.textContent = 'Guardar ajuste';
+    }
+  } catch (e) {
+    mostrarError('Error de conexión.');
+    btn.disabled    = false;
+    btn.textContent = 'Guardar ajuste';
+  }
+};
+
+function mostrarError(texto) {
+  const msg = document.getElementById('modal-msg');
+  msg.style.cssText = 'display:block; margin:0 1.5rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#f8d7da; color:#842029;';
+  msg.textContent = texto;
+}
+
+function mostrarOk(texto) {
+  const msg = document.getElementById('modal-msg');
+  msg.style.cssText = 'display:block; margin:0 1.5rem; padding:0.75rem; border-radius:6px; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+  msg.textContent = texto;
+}
+
+async function cargarHistorial(productoId) {
+  const el = document.getElementById('modal-historial');
+  el.textContent = 'Cargando...';
+  try {
+    const res = await apiFetch('/api/v1/inventario/movimientos/' + productoId + '?limit=8');
+    if (!res) { el.textContent = 'No se pudo cargar.'; return; }
+    const movs = await res.json();
+    if (!movs.length) { el.textContent = 'Sin movimientos registrados.'; return; }
+
+    el.innerHTML = movs.map(m => {
+      const fecha = new Date(m.fecha).toLocaleDateString('es-MX', { day:'2-digit', month:'2-digit' });
+      const delta = m.tipo === 'AJUSTE'
+        ? (m.existencia_nueva - m.existencia_anterior)
+        : (['ENTRADA','CANCELACION'].includes(m.tipo) ? m.cantidad : -m.cantidad);
+      const signo = delta >= 0 ? '+' : '';
+      const color = delta >= 0 ? '#0a3622' : '#842029';
+      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid #f0f0f0;">
+        <div>
+          <span style="font-size:0.8rem; color:#888;">${fecha}</span>
+          <span style="margin-left:0.5rem; font-size:0.85rem; color:#444;">${m.referencia || m.tipo}</span>
+        </div>
+        <span style="font-weight:700; color:${color}; font-size:0.9rem;">${signo}${delta}</span>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    el.textContent = 'Error al cargar historial.';
+  }
+}
+
+cargarInventario();
+</script>

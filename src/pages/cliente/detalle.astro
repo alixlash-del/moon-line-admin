@@ -1,0 +1,337 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Editar Cliente">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;" id="titulo">Cliente</h2>
+    <a href="/clientes" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+  </div>
+
+  <div id="cargando" style="text-align:center; padding:3rem; color:#999;">Cargando...</div>
+  <div id="error" style="display:none; text-align:center; padding:3rem; color:#842029;">Cliente no encontrado.</div>
+
+  <div id="contenido" style="display:none;">
+    <div style="display:grid; gap:1.5rem; max-width:750px;">
+
+      <!-- DATOS DEL CLIENTE -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Datos del cliente</h3>
+        <div id="msg" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+        <div style="display:grid; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+            <input id="nombre" type="text" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Teléfono</label>
+              <input id="telefono" type="text" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Correo electrónico</label>
+              <input id="email" type="email" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Notas internas</label>
+            <textarea id="notas" rows="3" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; resize:vertical;"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIRECCIÓN PRINCIPAL -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:0.5rem;">Dirección principal</h3>
+        <p style="font-size:0.78rem; color:#888; margin-bottom:1.25rem;">El Código Postal permitirá autocompletar Estado, Municipio y Colonia en una versión futura.</p>
+        <div style="display:grid; gap:1rem;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">País</label>
+              <input id="pais" type="text" placeholder="México" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Código Postal</label>
+              <input id="codigo_postal" type="text" placeholder="44100" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Estado</label>
+              <input id="estado_cliente" type="text" placeholder="Jalisco" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Municipio / Alcaldía</label>
+              <input id="municipio" type="text" placeholder="Guadalajara" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Ciudad</label>
+              <input id="ciudad" type="text" placeholder="Guadalajara" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Colonia</label>
+              <input id="colonia" type="text" placeholder="Centro" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Calle</label>
+            <input id="calle" type="text" placeholder="Av. Juárez" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Número exterior</label>
+              <input id="numero_exterior" type="text" placeholder="123" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+            <div>
+              <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Número interior</label>
+              <input id="numero_interior" type="text" placeholder="Depto 4" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTONES -->
+      <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+        <button id="btn-guardar" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">Guardar cambios</button>
+        <button id="btn-toggle" style="padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">Desactivar cliente</button>
+      </div>
+
+      <!-- RESUMEN COMERCIAL -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Resumen comercial</h3>
+        <div id="resumen-estado" style="color:#999; font-size:0.9rem;">Cargando...</div>
+        <div id="resumen-contenido" style="display:none; display:grid; grid-template-columns:repeat(2,1fr); gap:1rem;"></div>
+      </div>
+
+      <!-- HISTORIAL DE PEDIDOS -->
+      <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Historial de pedidos</h3>
+        <div id="pedidos-estado" style="color:#999; font-size:0.9rem;">Cargando...</div>
+        <div id="pedidos-contenido" style="display:none;"></div>
+      </div>
+
+    </div>
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+const params    = new URLSearchParams(window.location.search);
+const clienteId = params.get('id');
+
+if (!clienteId) {
+  document.getElementById('cargando').style.display = 'none';
+  document.getElementById('error').style.display    = 'block';
+} else {
+  cargarCliente();
+}
+
+let clienteActivo = 1;
+
+async function cargarCliente() {
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId);
+    if (!res) return;
+    if (!res.ok) throw new Error('not found');
+
+    const c = await res.json();
+    clienteActivo = c.activo;
+
+    document.getElementById('titulo').textContent       = 'Cliente — ' + c.nombre;
+    document.getElementById('nombre').value             = c.nombre          || '';
+    document.getElementById('telefono').value           = c.telefono        || '';
+    document.getElementById('email').value              = c.email           || '';
+    document.getElementById('notas').value              = c.notas           || '';
+    document.getElementById('pais').value               = c.pais            || 'México';
+    document.getElementById('codigo_postal').value      = c.codigo_postal   || '';
+    document.getElementById('estado_cliente').value     = c.estado          || '';
+    document.getElementById('municipio').value          = c.municipio       || '';
+    document.getElementById('ciudad').value             = c.ciudad          || '';
+    document.getElementById('colonia').value            = c.colonia         || '';
+    document.getElementById('calle').value              = c.calle           || '';
+    document.getElementById('numero_exterior').value    = c.numero_exterior || '';
+    document.getElementById('numero_interior').value    = c.numero_interior || '';
+
+    const btnT = document.getElementById('btn-toggle');
+    btnT.textContent      = c.activo ? 'Desactivar cliente' : 'Activar cliente';
+    btnT.style.background = c.activo ? '#f8d7da' : '#d1e7dd';
+    btnT.style.color      = c.activo ? '#842029' : '#0a3622';
+
+    document.getElementById('cargando').style.display  = 'none';
+    document.getElementById('contenido').style.display = 'block';
+
+    cargarResumen();
+    cargarPedidos();
+  } catch (e) {
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('error').style.display    = 'block';
+  }
+}
+
+document.getElementById('btn-guardar').addEventListener('click', async () => {
+  const msg  = document.getElementById('msg');
+  const btnG = document.getElementById('btn-guardar');
+
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'El nombre es obligatorio.';
+    return;
+  }
+
+  const body = {
+    nombre,
+    telefono:        document.getElementById('telefono').value.trim()        || null,
+    email:           document.getElementById('email').value.trim()           || null,
+    notas:           document.getElementById('notas').value.trim()           || null,
+    pais:            document.getElementById('pais').value.trim()            || 'México',
+    codigo_postal:   document.getElementById('codigo_postal').value.trim()   || null,
+    estado:          document.getElementById('estado_cliente').value.trim()  || null,
+    municipio:       document.getElementById('municipio').value.trim()       || null,
+    ciudad:          document.getElementById('ciudad').value.trim()          || null,
+    colonia:         document.getElementById('colonia').value.trim()         || null,
+    calle:           document.getElementById('calle').value.trim()           || null,
+    numero_exterior: document.getElementById('numero_exterior').value.trim() || null,
+    numero_interior: document.getElementById('numero_interior').value.trim() || null,
+  };
+
+  btnG.disabled    = true;
+  btnG.textContent = 'Guardando...';
+
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent = 'Cambios guardados correctamente.';
+      setTimeout(() => window.location.href = '/clientes', 1500);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error al guardar.';
+      btnG.disabled    = false;
+      btnG.textContent = 'Guardar cambios';
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexion.';
+    btnG.disabled    = false;
+    btnG.textContent = 'Guardar cambios';
+  }
+});
+
+document.getElementById('btn-toggle').addEventListener('click', async () => {
+  const msg         = document.getElementById('msg');
+  const btnT        = document.getElementById('btn-toggle');
+  const nuevoActivo = clienteActivo ? 0 : 1;
+  btnT.disabled     = true;
+
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activo: nuevoActivo })
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent = nuevoActivo ? 'Cliente activado.' : 'Cliente desactivado.';
+      setTimeout(() => window.location.href = '/clientes', 1500);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error.';
+      btnT.disabled = false;
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexion.';
+    btnT.disabled = false;
+  }
+});
+
+async function cargarResumen() {
+  const estadoEl    = document.getElementById('resumen-estado');
+  const contenidoEl = document.getElementById('resumen-contenido');
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId + '/resumen');
+    if (!res) return;
+
+    const r = await res.json();
+
+    estadoEl.style.display    = 'none';
+    contenidoEl.style.display = 'grid';
+    contenidoEl.innerHTML = `
+      <div style="background:#f9f9f9; border-radius:6px; padding:1rem;">
+        <p style="font-size:0.78rem; color:#888; margin-bottom:0.3rem;">Total de pedidos</p>
+        <p style="font-size:1.4rem; font-weight:700; color:#1a1a2e;">${r.total_pedidos}</p>
+      </div>
+      <div style="background:#f9f9f9; border-radius:6px; padding:1rem;">
+        <p style="font-size:0.78rem; color:#888; margin-bottom:0.3rem;">Total comprado</p>
+        <p style="font-size:1.4rem; font-weight:700; color:#1a1a2e;">$${Number(r.total_comprado || 0).toFixed(2)}</p>
+      </div>
+      <div style="background:#f9f9f9; border-radius:6px; padding:1rem;">
+        <p style="font-size:0.78rem; color:#888; margin-bottom:0.3rem;">Última compra</p>
+        <p style="font-size:1rem; font-weight:600; color:#1a1a2e;">${r.ultima_compra ? r.ultima_compra.slice(0,10) : '—'}</p>
+      </div>
+      <div style="background:#f9f9f9; border-radius:6px; padding:1rem;">
+        <p style="font-size:0.78rem; color:#888; margin-bottom:0.3rem;">Pedido más reciente</p>
+        <p style="font-size:1rem; font-weight:600; color:#1a1a2e;">${r.pedido_reciente || '—'}</p>
+      </div>
+    `;
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar resumen.';
+  }
+}
+
+async function cargarPedidos() {
+  const estadoEl    = document.getElementById('pedidos-estado');
+  const contenidoEl = document.getElementById('pedidos-contenido');
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId + '/pedidos');
+    if (!res) return;
+
+    const pedidos = await res.json();
+    if (!Array.isArray(pedidos) || pedidos.length === 0) {
+      estadoEl.textContent = 'Sin pedidos registrados.';
+      return;
+    }
+
+    estadoEl.style.display    = 'none';
+    contenidoEl.style.display = 'block';
+    contenidoEl.innerHTML = `
+      <table style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Folio</th>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Fecha</th>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Estado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${pedidos.map(p => `
+            <tr style="border-bottom:1px solid #eee;">
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem; font-weight:600;">${p.folio}</td>
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">${p.fecha ? p.fecha.slice(0,10) : '--'}</td>
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">${p.estado}</td>
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">$${Number(p.total).toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar pedidos.';
+  }
+}
+</script>

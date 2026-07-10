@@ -1,0 +1,301 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Checkout">
+  <div id="cargando" style="text-align:center; padding:3rem; color:#999;">Cargando pedido...</div>
+  <div id="error" style="display:none; text-align:center; padding:3rem; color:#842029;">Pedido no encontrado.</div>
+
+  <div id="contenido" style="display:none; max-width:600px; margin:0 auto;">
+
+    <!-- RESUMEN DEL PEDIDO -->
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+        <h2 style="font-size:1.1rem; color:#1a1a2e;" id="titulo-folio">Checkout</h2>
+        <a id="link-volver" href="/" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver al pedido</a>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+        <div>
+          <p style="font-size:0.78rem; color:#888; margin-bottom:0.2rem;">Cliente</p>
+          <p id="cliente-nombre" style="font-size:0.95rem; font-weight:600; color:#1a1a2e;"></p>
+        </div>
+        <div>
+          <p style="font-size:0.78rem; color:#888; margin-bottom:0.2rem;">Estado</p>
+          <p id="pedido-estado" style="font-size:0.95rem; font-weight:600;"></p>
+        </div>
+      </div>
+      <div style="border-top:1px solid #eee; padding-top:1rem; text-align:right;">
+        <p style="font-size:0.78rem; color:#888; margin-bottom:0.2rem;">Total a pagar</p>
+        <p id="pedido-total" style="font-size:2rem; font-weight:700; color:#1a1a2e;"></p>
+      </div>
+    </div>
+
+    <!-- PROCESANDO RETORNO DE PAYPAL -->
+    <div id="panel-procesando" style="display:none; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem; text-align:center;">
+      <p style="font-size:1rem; font-weight:600; color:#1a1a2e; margin-bottom:0.5rem;">⏳ Procesando pago con PayPal...</p>
+      <p style="font-size:0.85rem; color:#888;">Por favor espera mientras confirmamos tu pago.</p>
+    </div>
+
+    <!-- ESTADO DE PAGO ACTUAL -->
+    <div id="ya-pagado" style="display:none; background:#d1e7dd; border-radius:8px; padding:1.5rem; margin-bottom:1.5rem; text-align:center;">
+      <p style="font-size:1rem; font-weight:700; color:#0a3622;">✓ Este pedido ya fue pagado</p>
+      <p id="ya-pagado-detalle" style="font-size:0.85rem; color:#0a3622; margin-top:0.3rem;"></p>
+    </div>
+
+    <!-- CANCELADO POR USUARIO -->
+    <div id="panel-cancelado" style="display:none; background:#fff3cd; border-radius:8px; padding:1.5rem; margin-bottom:1.5rem; text-align:center;">
+      <p style="font-size:1rem; font-weight:700; color:#856404;">⚠ Pago cancelado</p>
+      <p style="font-size:0.85rem; color:#856404; margin-top:0.3rem;">Puedes intentarlo de nuevo o elegir otro método de pago.</p>
+    </div>
+
+    <!-- MÉTODOS DE PAGO -->
+    <div id="metodos" style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem;">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Método de pago</h3>
+      <div style="display:grid; gap:0.75rem;">
+
+        <button id="btn-paypal" style="display:flex; align-items:center; gap:1rem; padding:1rem 1.25rem; border:2px solid #ddd; border-radius:8px; background:white; cursor:pointer; text-align:left;">
+          <span style="font-size:1.5rem;">🅿</span>
+          <div>
+            <p style="font-size:0.9rem; font-weight:700; color:#1a1a2e; margin:0;">PayPal</p>
+            <p style="font-size:0.78rem; color:#888; margin:0;">Pago inmediato con cuenta PayPal o tarjeta</p>
+          </div>
+        </button>
+
+        <button id="btn-transferencia" style="display:flex; align-items:center; gap:1rem; padding:1rem 1.25rem; border:2px solid #ddd; border-radius:8px; background:white; cursor:pointer; text-align:left;">
+          <span style="font-size:1.5rem;">🏦</span>
+          <div>
+            <p style="font-size:0.9rem; font-weight:700; color:#1a1a2e; margin:0;">Transferencia bancaria</p>
+            <p style="font-size:0.78rem; color:#888; margin:0;">SPEI — el operador confirmará el pago</p>
+          </div>
+        </button>
+
+        <button id="btn-deposito" style="display:flex; align-items:center; gap:1rem; padding:1rem 1.25rem; border:2px solid #ddd; border-radius:8px; background:white; cursor:pointer; text-align:left;">
+          <span style="font-size:1.5rem;">💵</span>
+          <div>
+            <p style="font-size:0.9rem; font-weight:700; color:#1a1a2e; margin:0;">Depósito en efectivo</p>
+            <p style="font-size:0.78rem; color:#888; margin:0;">El operador confirmará el depósito</p>
+          </div>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- PANEL TRANSFERENCIA -->
+    <div id="panel-transferencia" style="display:none; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem;">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1rem;">Transferencia bancaria</h3>
+      <div style="background:#f9f9f9; border-radius:6px; padding:1rem; margin-bottom:1rem; font-size:0.9rem; line-height:1.8;">
+        <p><strong>Banco:</strong> BBVA</p>
+        <p><strong>CLABE:</strong> 012 345 6789 0123 456 7</p>
+        <p><strong>Titular:</strong> Moon Line Lashes</p>
+        <p><strong>Concepto:</strong> <span id="ref-transferencia"></span></p>
+      </div>
+      <div style="margin-bottom:1rem;">
+        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Referencia / Folio de transferencia</label>
+        <input id="ref-input-transferencia" type="text" placeholder="Ej: 123456789" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+      </div>
+      <button id="btn-confirmar-transferencia" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; width:100%;">Registrar transferencia</button>
+      <button onclick="cancelarMetodo()" style="margin-top:0.75rem; background:none; border:none; color:#888; font-size:0.85rem; cursor:pointer; text-decoration:underline; display:block;">← Elegir otro método</button>
+    </div>
+
+    <!-- PANEL DEPÓSITO -->
+    <div id="panel-deposito" style="display:none; background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08); margin-bottom:1.5rem;">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1rem;">Depósito en efectivo</h3>
+      <div style="margin-bottom:1rem;">
+        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Referencia del depósito</label>
+        <input id="ref-input-deposito" type="text" placeholder="Ej: Folio ticket, nombre depositante..." style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+      </div>
+      <button id="btn-confirmar-deposito" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer; width:100%;">Registrar depósito</button>
+      <button onclick="cancelarMetodo()" style="margin-top:0.75rem; background:none; border:none; color:#888; font-size:0.85rem; cursor:pointer; text-decoration:underline; display:block;">← Elegir otro método</button>
+    </div>
+
+    <!-- ÉXITO -->
+    <div id="panel-exito" style="display:none; background:#d1e7dd; border-radius:8px; padding:2rem; text-align:center; margin-bottom:1.5rem;">
+      <p style="font-size:1.5rem; margin-bottom:0.5rem;">✓</p>
+      <p style="font-size:1.1rem; font-weight:700; color:#0a3622; margin-bottom:0.5rem;">Pago registrado correctamente</p>
+      <p id="exito-detalle" style="font-size:0.85rem; color:#0a3622; margin-bottom:1.5rem;"></p>
+      <a id="link-exito" href="/" style="background:#0a3622; color:white; padding:0.75rem 1.5rem; border-radius:6px; text-decoration:none; font-size:0.9rem; font-weight:600;">Volver al pedido</a>
+    </div>
+
+  </div>
+</Layout>
+
+<script>
+import { apiFetch } from '../../lib/auth.js';
+
+const params    = new URLSearchParams(window.location.search);
+const folio     = params.get('folio');
+const tokenPP   = params.get('token');      // PayPal regresa el orderID aquí
+const cancelado = params.get('cancelado');
+
+let pedidoData = null;
+
+if (!folio) {
+  document.getElementById('cargando').style.display = 'none';
+  document.getElementById('error').style.display    = 'block';
+} else {
+  cargarPedido();
+}
+
+async function cargarPedido() {
+  try {
+    const res = await apiFetch('/api/v1/pedidos/' + folio);
+    if (!res || !res.ok) throw new Error('not found');
+    pedidoData = await res.json();
+
+    document.getElementById('titulo-folio').textContent   = 'Checkout — ' + pedidoData.folio;
+    document.getElementById('cliente-nombre').textContent = pedidoData.cliente_nombre || '--';
+    document.getElementById('pedido-estado').textContent  = pedidoData.estado;
+    document.getElementById('pedido-total').textContent   = '$' + Number(pedidoData.total).toFixed(2);
+    document.getElementById('ref-transferencia').textContent = pedidoData.folio;
+    document.getElementById('link-volver').href = '/pedido/detalle?folio=' + folio;
+    document.getElementById('link-exito').href  = '/pedido/detalle?folio=' + folio;
+
+    document.getElementById('cargando').style.display  = 'none';
+    document.getElementById('contenido').style.display = 'block';
+
+    // Ya pagado
+    if (pedidoData.pagado === 1) {
+      document.getElementById('ya-pagado').style.display = 'block';
+      document.getElementById('ya-pagado-detalle').textContent =
+        'Método: ' + (pedidoData.metodo_pago || '--') +
+        ' · Ref: ' + (pedidoData.referencia_pago || '--');
+      document.getElementById('metodos').style.display = 'none';
+      return;
+    }
+
+    // Retorno de PayPal con token — captura automática
+    if (tokenPP) {
+      document.getElementById('metodos').style.display        = 'none';
+      document.getElementById('panel-procesando').style.display = 'block';
+      await capturarPaypalAutomatico(tokenPP);
+      return;
+    }
+
+    // Cancelado por usuario en PayPal
+    if (cancelado) {
+      document.getElementById('panel-cancelado').style.display = 'block';
+    }
+
+  } catch(e) {
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('error').style.display    = 'block';
+  }
+}
+
+// Captura automática al regresar de PayPal
+async function capturarPaypalAutomatico(orderID) {
+  try {
+    const res = await apiFetch('/api/v1/pagos/capturar-y-registrar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderID, folio })
+    });
+    if (!res) return;
+    const data = await res.json();
+
+    document.getElementById('panel-procesando').style.display = 'none';
+
+    if (!data.ok) throw new Error(data.error);
+
+    document.getElementById('exito-detalle').textContent =
+      'PAYPAL · CaptureID: ' + data.captureID + ' · $' + Number(data.monto).toFixed(2) + ' MXN';
+    document.getElementById('panel-exito').style.display = 'block';
+
+  } catch(e) {
+    document.getElementById('panel-procesando').style.display = 'none';
+    document.getElementById('panel-cancelado').style.display  = 'block';
+    document.getElementById('panel-cancelado').innerHTML =
+      '<p style="font-size:1rem; font-weight:700; color:#842029;">✗ Error al procesar pago</p>' +
+      '<p style="font-size:0.85rem; color:#842029; margin-top:0.3rem;">' + e.message + '</p>' +
+      '<button onclick="location.reload()" style="margin-top:1rem; background:#1a1a2e; color:white; padding:0.6rem 1.25rem; border:none; border-radius:6px; cursor:pointer;">Intentar de nuevo</button>';
+  }
+}
+
+// Iniciar PayPal — redirige directamente
+document.getElementById('btn-paypal').addEventListener('click', async () => {
+  document.getElementById('metodos').style.display        = 'none';
+  document.getElementById('panel-procesando').style.display = 'block';
+  document.getElementById('panel-procesando').innerHTML =
+    '<p style="font-size:1rem; font-weight:600; color:#1a1a2e; margin-bottom:0.5rem;">⏳ Preparando PayPal...</p>' +
+    '<p style="font-size:0.85rem; color:#888;">Serás redirigido a PayPal para completar el pago.</p>';
+
+  try {
+    const res = await apiFetch('/api/v1/pagos/crear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        folio:     pedidoData.folio,
+        monto:     pedidoData.total,
+        moneda:    'MXN',
+        referencia: pedidoData.folio
+      })
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+
+    const approveLink = data.links.find(l => l.rel === 'approve');
+    if (!approveLink) throw new Error('No se encontró el link de aprobación de PayPal');
+
+    // Redirigir al usuario a PayPal
+    window.location.href = approveLink.href;
+
+  } catch(e) {
+    document.getElementById('panel-procesando').style.display = 'none';
+    document.getElementById('metodos').style.display          = 'block';
+    alert('Error al conectar con PayPal: ' + e.message);
+  }
+});
+
+// Transferencia
+document.getElementById('btn-transferencia').addEventListener('click', () => mostrarPanel('transferencia'));
+document.getElementById('btn-deposito').addEventListener('click', () => mostrarPanel('deposito'));
+
+function mostrarPanel(metodo) {
+  document.getElementById('metodos').style.display              = 'none';
+  document.getElementById('panel-transferencia').style.display  = metodo === 'transferencia' ? 'block' : 'none';
+  document.getElementById('panel-deposito').style.display       = metodo === 'deposito'      ? 'block' : 'none';
+}
+
+window.cancelarMetodo = function() {
+  document.getElementById('panel-transferencia').style.display = 'none';
+  document.getElementById('panel-deposito').style.display      = 'none';
+  document.getElementById('metodos').style.display             = 'block';
+};
+
+document.getElementById('btn-confirmar-transferencia').addEventListener('click', async () => {
+  const ref = document.getElementById('ref-input-transferencia').value.trim();
+  if (!ref) { alert('Ingresa la referencia de la transferencia.'); return; }
+  await registrarPago('TRANSFERENCIA', ref, pedidoData.total);
+});
+
+document.getElementById('btn-confirmar-deposito').addEventListener('click', async () => {
+  const ref = document.getElementById('ref-input-deposito').value.trim();
+  if (!ref) { alert('Ingresa la referencia del depósito.'); return; }
+  await registrarPago('DEPOSITO', ref, pedidoData.total);
+});
+
+async function registrarPago(metodo, referencia, monto) {
+  try {
+    const res = await apiFetch('/api/v1/pagos/registrar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folio: pedidoData.folio, metodo, referencia, monto, moneda: 'MXN' })
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+
+    document.getElementById('panel-transferencia').style.display = 'none';
+    document.getElementById('panel-deposito').style.display      = 'none';
+    document.getElementById('metodos').style.display             = 'none';
+
+    document.getElementById('exito-detalle').textContent =
+      metodo + ' · Ref: ' + referencia + ' · $' + Number(monto).toFixed(2);
+    document.getElementById('panel-exito').style.display = 'block';
+
+  } catch(e) {
+    alert('Error al registrar pago: ' + e.message);
+  }
+}
+</script>

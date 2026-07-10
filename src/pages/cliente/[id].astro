@@ -1,0 +1,218 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
+
+export async function getStaticPaths() {
+  const API = 'https://moon-line-payments-worker.alixlash.workers.dev';
+  try {
+    const res      = await fetch(API + '/api/clientes');
+    const clientes = await res.json();
+    return clientes.map((c: any) => ({
+      params: { id: String(c.id) },
+      props:  { cliente: c },
+    }));
+  } catch (e) {
+    return [];
+  }
+}
+
+const { cliente } = Astro.props;
+---
+
+<Layout title="Editar Cliente">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h2 style="font-size:1.1rem; color:#444;">Cliente — {cliente.nombre}</h2>
+    <a href="/clientes" style="color:#666; font-size:0.85rem; text-decoration:none;">← Volver</a>
+  </div>
+
+  <div style="display:grid; gap:1.5rem; max-width:700px;">
+
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Datos del cliente</h3>
+      <div id="msg" style="display:none; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem;"></div>
+
+      <div style="display:grid; gap:1rem;">
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Nombre *</label>
+          <input id="nombre" type="text" value={cliente.nombre} style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Telefono</label>
+            <input id="telefono" type="text" value={cliente.telefono ?? ''} style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Email</label>
+            <input id="email" type="email" value={cliente.email ?? ''} style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Ciudad</label>
+            <input id="ciudad" type="text" value={cliente.ciudad ?? ''} style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Estado</label>
+            <input id="estado_cliente" type="text" value={cliente.estado ?? ''} style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+          </div>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Direccion</label>
+          <input id="direccion" type="text" value={cliente.direccion ?? ''} style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Notas internas</label>
+          <textarea id="notas" rows="3" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; resize:vertical;">{cliente.notas ?? ''}</textarea>
+        </div>
+        <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+          <button id="btn-guardar" style="background:#1a1a2e; color:white; padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">Guardar cambios</button>
+          <button id="btn-toggle" style="padding:0.75rem 1.5rem; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; cursor:pointer;">
+            {cliente.activo ? 'Desactivar cliente' : 'Activar cliente'}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+      <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Historial de pedidos</h3>
+      <div id="pedidos-estado" style="color:#999; font-size:0.9rem;">Cargando...</div>
+      <div id="pedidos-contenido" style="display:none;"></div>
+    </div>
+
+  </div>
+</Layout>
+
+<script define:vars={{ clienteId: cliente.id, clienteActivo: cliente.activo }}>
+import { apiFetch } from '../../lib/auth.js';
+
+const btnT = document.getElementById('btn-toggle');
+btnT.style.background = clienteActivo ? '#f8d7da' : '#d1e7dd';
+btnT.style.color      = clienteActivo ? '#842029' : '#0a3622';
+
+document.getElementById('btn-guardar').addEventListener('click', async () => {
+  const msg  = document.getElementById('msg');
+  const btnG = document.getElementById('btn-guardar');
+
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'El nombre es obligatorio.';
+    return;
+  }
+
+  const body = {
+    nombre,
+    telefono:  document.getElementById('telefono').value.trim() || null,
+    email:     document.getElementById('email').value.trim() || null,
+    ciudad:    document.getElementById('ciudad').value.trim() || null,
+    estado:    document.getElementById('estado_cliente').value.trim() || null,
+    direccion: document.getElementById('direccion').value.trim() || null,
+    notas:     document.getElementById('notas').value.trim() || null,
+  };
+
+  btnG.disabled    = true;
+  btnG.textContent = 'Guardando...';
+
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent = 'Cambios guardados correctamente.';
+      setTimeout(() => window.location.href = '/clientes', 1500);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error al guardar.';
+      btnG.disabled    = false;
+      btnG.textContent = 'Guardar cambios';
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexion.';
+    btnG.disabled    = false;
+    btnG.textContent = 'Guardar cambios';
+  }
+});
+
+btnT.addEventListener('click', async () => {
+  const msg         = document.getElementById('msg');
+  const nuevoActivo = clienteActivo ? 0 : 1;
+  btnT.disabled     = true;
+
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activo: nuevoActivo })
+    });
+    if (!res) return;
+
+    const data = await res.json();
+    if (res.ok) {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#d1e7dd; color:#0a3622;';
+      msg.textContent = nuevoActivo ? 'Cliente activado.' : 'Cliente desactivado.';
+      setTimeout(() => window.location.href = '/clientes', 1500);
+    } else {
+      msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+      msg.textContent = data.error || 'Error.';
+      btnT.disabled = false;
+    }
+  } catch (e) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'Error de conexion.';
+    btnT.disabled = false;
+  }
+});
+
+async function cargarPedidos() {
+  const estadoEl    = document.getElementById('pedidos-estado');
+  const contenidoEl = document.getElementById('pedidos-contenido');
+  try {
+    const res = await apiFetch('/api/v1/clientes/' + clienteId + '/pedidos');
+    if (!res) return;
+
+    const pedidos = await res.json();
+
+    if (!Array.isArray(pedidos) || pedidos.length === 0) {
+      estadoEl.textContent = 'Sin pedidos registrados.';
+      return;
+    }
+
+    estadoEl.style.display    = 'none';
+    contenidoEl.style.display = 'block';
+    contenidoEl.innerHTML = `
+      <table style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Folio</th>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Total</th>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Estado</th>
+            <th style="background:#1a1a2e; color:white; padding:0.6rem 0.75rem; text-align:left; font-size:0.8rem;">Fecha</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${pedidos.map(p => `
+            <tr style="border-bottom:1px solid #eee;">
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">${p.folio}</td>
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">$${Number(p.total).toFixed(2)}</td>
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">${p.estado}</td>
+              <td style="padding:0.6rem 0.75rem; font-size:0.85rem;">${p.fecha ? p.fecha.slice(0,10) : '--'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    estadoEl.textContent = 'Error al cargar pedidos.';
+  }
+}
+
+cargarPedidos();
+</script>
