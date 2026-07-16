@@ -22,7 +22,7 @@ import Layout from '../../layouts/Layout.astro';
       <div id="cliente-confirmacion" style="display:none; margin-top:0.6rem; padding:0.6rem 0.75rem; background:#f0faf4; border:1px solid #a3d9b1; border-radius:6px; font-size:0.85rem; color:#0a3622;"></div>
 
       <div style="margin-top:1.25rem;">
-        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Vendedor *</label>
+        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Vendedor (opcional)</label>
         <select id="sel_vendedor" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; background:white;">
           <option value="">Seleccionar vendedor...</option>
         </select>
@@ -93,16 +93,30 @@ import Layout from '../../layouts/Layout.astro';
     <!-- TOTALES -->
     <div style="background:white; border-radius:8px; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,0.08);">
       <h3 style="font-size:0.95rem; font-weight:700; color:#1a1a2e; margin-bottom:1.25rem;">Totales y notas</h3>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem; margin-bottom:0.5rem;">
         <div>
           <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Subtotal</label>
           <input id="txt-subtotal" type="text" value="$0.00" readonly style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem; background:#f9f9f9;" />
         </div>
         <div>
-          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Descuento</label>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Descuento (%)</label>
+          <input id="txt-descuento-pct" type="number" min="0" max="100" step="0.01" value="0" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.3rem; color:#444;">Descuento ($)</label>
           <input id="txt-descuento" type="number" min="0" step="0.01" value="0" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #ddd; border-radius:6px; font-size:0.9rem;" />
         </div>
       </div>
+
+      <div id="desglose-descuento" style="display:none; margin-bottom:1rem; padding:0.6rem 0.75rem; background:#f9f9f9; border:1px solid #eee; border-radius:6px; font-size:0.85rem; color:#555;">
+        <div id="linea-descuento-pct" style="display:none;">Descuento por porcentaje: <strong id="valor-descuento-pct">$0.00</strong></div>
+        <div id="linea-descuento-fijo" style="display:none;">Descuento manual: <strong id="valor-descuento-fijo">$0.00</strong></div>
+      </div>
+
+      <div id="aviso-descuento-excede" style="display:none; margin-bottom:1rem; padding:0.6rem 0.75rem; background:#fff3cd; border:1px solid #ffe08a; border-radius:6px; font-size:0.85rem; color:#856404; font-weight:600;">
+        ⚠ El descuento total excede el subtotal. El total se ajustó a $0.00.
+      </div>
+
       <div style="text-align:right; font-size:1.1rem; font-weight:700; color:#1a1a2e; margin-bottom:1rem;">
         Total: <span id="txt-total">$0.00</span>
       </div>
@@ -384,12 +398,51 @@ function actualizarResumen(totalPiezas, totalProductos, importe) {
   document.getElementById('resumen-importe').textContent   = '$' + importe.toFixed(2);
 }
 
+// Devuelve los valores de descuento ya calculados y saneados (nunca
+// negativos, % nunca mayor a 100), leyendo siempre los controles
+// visibles como fuente de verdad — sin depender de ningun campo oculto.
+function obtenerValoresDescuento(subtotal) {
+  let descuentoPct = parseFloat(document.getElementById('txt-descuento-pct').value) || 0;
+  if (descuentoPct < 0)   descuentoPct = 0;
+  if (descuentoPct > 100) descuentoPct = 100;
+
+  let descuentoPesos = parseFloat(document.getElementById('txt-descuento').value) || 0;
+  if (descuentoPesos < 0) descuentoPesos = 0;
+
+  const montoDescuentoPct       = subtotal * (descuentoPct / 100);
+  const descuentoTotalCombinado = montoDescuentoPct + descuentoPesos;
+
+  return { descuentoPct, descuentoPesos, montoDescuentoPct, descuentoTotalCombinado };
+}
+
 function actualizarTotales() {
-  const subtotal  = items.reduce((s, i) => s + i.subtotal, 0);
-  const descuento = parseFloat(document.getElementById('txt-descuento').value) || 0;
-  const total     = subtotal - descuento;
+  const subtotal = items.reduce((s, i) => s + i.subtotal, 0);
+  const { montoDescuentoPct, descuentoPesos, descuentoTotalCombinado } = obtenerValoresDescuento(subtotal);
+
+  const totalCrudo = subtotal - descuentoTotalCombinado;
+  const excede      = totalCrudo < 0;
+  const total       = excede ? 0 : totalCrudo;
+
   document.getElementById('txt-subtotal').value    = '$' + subtotal.toFixed(2);
   document.getElementById('txt-total').textContent = '$' + total.toFixed(2);
+
+  document.getElementById('aviso-descuento-excede').style.display = excede ? 'block' : 'none';
+
+  const desgloseDiv    = document.getElementById('desglose-descuento');
+  const lineaPctDiv    = document.getElementById('linea-descuento-pct');
+  const lineaFijoDiv   = document.getElementById('linea-descuento-fijo');
+  const hayDescuentoPct  = montoDescuentoPct > 0;
+  const hayDescuentoFijo = descuentoPesos > 0;
+
+  if (hayDescuentoPct || hayDescuentoFijo) {
+    desgloseDiv.style.display = 'block';
+    lineaPctDiv.style.display  = hayDescuentoPct  ? 'block' : 'none';
+    lineaFijoDiv.style.display = hayDescuentoFijo ? 'block' : 'none';
+    if (hayDescuentoPct)  document.getElementById('valor-descuento-pct').textContent  = '$' + montoDescuentoPct.toFixed(2);
+    if (hayDescuentoFijo) document.getElementById('valor-descuento-fijo').textContent = '$' + descuentoPesos.toFixed(2);
+  } else {
+    desgloseDiv.style.display = 'none';
+  }
 
   const totalPiezas    = items.reduce((s, i) => s + i.cantidad, 0);
   const totalProductos = items.length;
@@ -397,6 +450,7 @@ function actualizarTotales() {
 }
 
 document.getElementById('txt-descuento').addEventListener('input', actualizarTotales);
+document.getElementById('txt-descuento-pct').addEventListener('input', actualizarTotales);
 
 function actualizarBotonesNivel() {
   document.querySelectorAll('#nivel-btns button[data-nivel]').forEach(b => {
@@ -622,12 +676,8 @@ document.getElementById('btn-guardar').addEventListener('click', async () => {
   }
 
   const vendedorId = document.getElementById('sel_vendedor').value;
-  if (!vendedorId) {
-    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
-    msg.textContent = 'Selecciona un vendedor.';
-    document.getElementById('sel_vendedor').focus();
-    return;
-  }
+  // El vendedor es opcional: si no se selecciona ninguno, el backend
+  // asigna automaticamente el vendedor virtual "DIRECTA".
 
   if (items.length === 0) {
     msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
@@ -648,8 +698,19 @@ document.getElementById('btn-guardar').addEventListener('click', async () => {
     }
   }
 
-  const descuento = parseFloat(document.getElementById('txt-descuento').value) || 0;
-  const notas     = document.getElementById('txt-notas').value.trim() || null;
+  // Recalculo del descuento combinado en el momento de guardar, leyendo
+  // siempre los controles visibles (nunca un campo oculto que pudiera
+  // quedar desactualizado si el usuario cambió items o descuentos).
+  const subtotalActual = items.reduce((s, i) => s + i.subtotal, 0);
+  const { descuentoTotalCombinado } = obtenerValoresDescuento(subtotalActual);
+
+  if (descuentoTotalCombinado > subtotalActual) {
+    msg.style.cssText = 'display:block; padding:0.75rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; background:#f8d7da; color:#842029;';
+    msg.textContent = 'El descuento total excede el subtotal. Ajusta el descuento antes de guardar.';
+    return;
+  }
+
+  const notas = document.getElementById('txt-notas').value.trim() || null;
 
   btn.disabled    = true;
   btn.textContent = 'Guardando...';
@@ -660,8 +721,8 @@ document.getElementById('btn-guardar').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         cliente_id: Number(clienteIdSeleccionado),
-        vendedor_id: Number(vendedorId),
-        descuento,
+        vendedor_id: vendedorId ? Number(vendedorId) : null,
+        descuento: Math.round(descuentoTotalCombinado * 100) / 100,
         notas,
         tipo_venta: tipoVenta,
         plazo_credito: tipoVenta === 'CREDITO' ? Number(plazoCredito) : null,
